@@ -15,6 +15,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/lancekrogers/juno/internal/omni"
 	"github.com/lancekrogers/juno/internal/tidy"
@@ -60,11 +62,21 @@ func run(args []string) error {
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 		return fmt.Errorf("%s is not a folder", dir)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+	ctx, quit := context.WithCancel(ctx)
+	defer quit()
 	// After the first Ctrl-C asks for a clean stop, let a second one kill the
 	// program outright instead of being swallowed.
-	go func() { <-ctx.Done(); stop() }()
+	// Do not depend on every part noticing: if the program is still alive two
+	// seconds after Ctrl-C, exit anyway. Moves already made stay in the undo log.
+	go func() {
+		<-ctx.Done()
+		stop()
+		time.Sleep(2 * time.Second)
+		fmt.Fprintln(os.Stderr, "\njuno: stopped.")
+		os.Exit(130)
+	}()
 	client := omni.New(*host, *model, *speaker)
 
 	switch args[0] {
@@ -97,6 +109,21 @@ func run(args []string) error {
 		fmt.Println(undone(result))
 		return err
 	case "listen":
+		// Typing q and Enter also quits, and so does a Ctrl-C that arrives as
+		// a plain byte because something left the terminal in raw mode.
+		go func() {
+			in := bufio.NewReader(os.Stdin)
+			for {
+				b, err := in.ReadByte()
+				if err != nil {
+					return
+				}
+				if b == 3 || b == 'q' || b == 'Q' {
+					quit()
+					return
+				}
+			}
+		}()
 		return listen(ctx, dir, client, *name, *mute, wavs, *keep)
 	}
 	return fmt.Errorf("unknown command %q", args[0])
@@ -193,9 +220,12 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 	fromFiles := len(wavs) > 0
 	// Load the model's listening and speaking parts before the first request.
 	if _, err := client.Speak(ctx, "Ready."); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
 		return err
 	}
-	fmt.Printf("Listening. Say \"Hey %s, clean up my Downloads\". Ctrl-C to quit.\n", name)
+	fmt.Printf("Listening. Say \"Hey %s, clean up my Downloads\". Ctrl-C, or q and Enter, to quit.\n", name)
 
 	var pending *tidy.Plan
 	asked := 0 // times the pending plan's question has been repeated

@@ -27,7 +27,7 @@ go build -o juno ./cmd/juno
 
 With [just](https://just.systems): `just build`, `just test all`, `just fixture build`, `just demo tidy`, `just demo listen`. Run `just` to list everything.
 
-`tidy --yes` skips the question. `listen --mute` prints replies instead of speaking them, and `listen --wav clip.wav` uses a recording as the next thing said instead of the microphone. `--name` changes the name Juno answers to. `listen --keep-audio heard` (or `just demo listen-debug`) saves everything Juno hears as WAV files in `heard/` and prints how long and how loud each one was, to check the microphone.
+`tidy --yes` skips the question. `listen --mute` prints replies instead of speaking them, and `listen --wav clip.wav` uses a recording as the next thing said instead of the microphone. Quit the voice mode with Ctrl-C, or by typing `q` and Enter. `--name` changes the name Juno answers to. `listen --keep-audio heard` (or `just demo listen-debug`) saves everything Juno hears as WAV files in `heard/` and prints how long and how loud each one was, to check the microphone.
 
 ## How it works
 
