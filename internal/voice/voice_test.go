@@ -1,0 +1,51 @@
+package voice
+
+import "testing"
+
+func TestAddressed(t *testing.T) {
+	cases := []struct {
+		in, rest string
+		ok       bool
+	}{
+		{"Hey Juno, clean up my downloads.", "clean up my downloads", true},
+		{"Hey, Juno, clean up my downloads folder.", "clean up my downloads folder", true},
+		{"Okay, Juno, undo that.", "undo that", true},
+		{"Juno!", "", true},
+		{"I told Juno to clean up.", "", false},
+		{"Clean up my downloads.", "", false},
+		{"Hey Junot, clean up.", "", false},
+		{"", "", false},
+	}
+	for _, c := range cases {
+		rest, ok := Addressed(c.in, "Juno")
+		if rest != c.rest || ok != c.ok {
+			t.Errorf("Addressed(%q) = %q, %v; want %q, %v", c.in, rest, ok, c.rest, c.ok)
+		}
+	}
+}
+
+func TestRequest(t *testing.T) {
+	cases := map[string]Intent{
+		"clean up my downloads": Tidy, "can you tidy up my downloads": Tidy, "organize this folder": Tidy,
+		"undo that": Undo, "put everything back": Undo, "what is the weather": None, "": None,
+	}
+	for in, want := range cases {
+		if got := Request(in); got != want {
+			t.Errorf("Request(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func TestConfirmation(t *testing.T) {
+	cases := map[string]Intent{
+		"Yes, go ahead.": Yes, "Yeah.": Yes, "Okay.": Yes, "Go ahead": Yes, "Hey Juno, yes.": Yes,
+		"No.": No, "No, don't.": No, "Wait, cancel that": No, "Don't do it": No,
+		"What did you say?": None, "": None, "Not yet": None,
+		"Okay, so now it is asking me whether to go ahead": None, "Sure thing, go ahead": Yes,
+	}
+	for in, want := range cases {
+		if got := Confirmation(in, "Juno"); got != want {
+			t.Errorf("Confirmation(%q) = %v, want %v", in, got, want)
+		}
+	}
+}

@@ -1,0 +1,199 @@
+// Package voice is the spoken front end: record one utterance from the
+// microphone, decide whether it was addressed to the assistant, and work out
+// which of a few fixed things was asked. Nothing here calls a model.
+package voice
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"io"
+	"math"
+	"os/exec"
+	"regexp"
+	"strings"
+	"time"
+)
+
+const (
+	sampleRate = 16000
+	frame      = sampleRate * 30 / 1000 // 30 ms of samples
+)
+
+// Record captures one utterance: it waits for speech, then stops after a
+// short silence. It returns a 16 kHz mono PCM16 WAV, or nil if nothing was
+// said before the context ended. Uses arecord (ALSA / PipeWire).
+func Record(ctx context.Context) ([]byte, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw")
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, errors.New("could not start the microphone (arecord): " + err.Error())
+	}
+	defer cmd.Wait()
+	defer cancel()
+
+	const (
+		startFrames = 3              // ~90 ms of speech to begin
+		endSilence  = 30             // ~900 ms of quiet to end
+		preRoll     = 10             // ~300 ms kept from before speech began
+		maxFrames   = 20 * 1000 / 30 // 20 s cap on one utterance
+	)
+	buf := make([]byte, frame*2)
+	var floor float64 // running estimate of room noise
+	var recent, speech [][]byte
+	loud, quiet, speaking, seen := 0, 0, false, 0
+	for {
+		if _, err := io.ReadFull(out, buf); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, errors.New("microphone stopped: " + err.Error())
+		}
+		level := rms(buf)
+		seen++
+		if seen <= 10 { // first 300 ms: learn the room
+			floor = math.Max(floor, level)
+			continue
+		}
+		threshold := math.Max(350, floor*3)
+		chunk := bytes.Clone(buf)
+		if !speaking {
+			recent = append(recent, chunk)
+			if len(recent) > preRoll {
+				recent = recent[1:]
+			}
+			if level > threshold {
+				loud++
+			} else {
+				loud = 0
+				floor = floor*0.95 + level*0.05
+			}
+			if loud >= startFrames {
+				speaking, speech, quiet = true, recent, 0
+			}
+			continue
+		}
+		speech = append(speech, chunk)
+		if level > threshold {
+			quiet = 0
+		} else {
+			quiet++
+		}
+		if quiet >= endSilence || len(speech) >= maxFrames {
+			return wav(bytes.Join(speech, nil)), nil
+		}
+	}
+}
+
+func rms(pcm []byte) float64 {
+	var sum float64
+	for i := 0; i+1 < len(pcm); i += 2 {
+		s := float64(int16(binary.LittleEndian.Uint16(pcm[i:])))
+		sum += s * s
+	}
+	return math.Sqrt(sum / float64(len(pcm)/2))
+}
+
+func wav(pcm []byte) []byte {
+	var b bytes.Buffer
+	b.WriteString("RIFF")
+	binary.Write(&b, binary.LittleEndian, uint32(36+len(pcm)))
+	b.WriteString("WAVEfmt ")
+	binary.Write(&b, binary.LittleEndian, uint32(16))
+	binary.Write(&b, binary.LittleEndian, uint16(1)) // PCM
+	binary.Write(&b, binary.LittleEndian, uint16(1)) // mono
+	binary.Write(&b, binary.LittleEndian, uint32(sampleRate))
+	binary.Write(&b, binary.LittleEndian, uint32(sampleRate*2))
+	binary.Write(&b, binary.LittleEndian, uint16(2))
+	binary.Write(&b, binary.LittleEndian, uint16(16))
+	b.WriteString("data")
+	binary.Write(&b, binary.LittleEndian, uint32(len(pcm)))
+	b.Write(pcm)
+	return b.Bytes()
+}
+
+// Play plays a WAV file and returns when it has finished, so the caller does
+// not start listening while the assistant is still talking.
+func Play(ctx context.Context, wavData []byte) error {
+	cmd := exec.CommandContext(ctx, "aplay", "-q", "-")
+	cmd.Stdin = bytes.NewReader(wavData)
+	if err := cmd.Run(); err != nil {
+		return errors.New("could not play audio (aplay): " + err.Error())
+	}
+	time.Sleep(150 * time.Millisecond) // let the room go quiet
+	return nil
+}
+
+// Intent is one of the few things the assistant understands.
+type Intent int
+
+const (
+	None Intent = iota
+	Tidy
+	Undo
+	Yes
+	No
+)
+
+var (
+	notWord = regexp.MustCompile(`[^a-z0-9' ]+`)
+	fillers = map[string]bool{"hey": true, "ok": true, "okay": true, "hi": true, "hello": true, "yo": true}
+	undoRe  = regexp.MustCompile(`\b(undo|put (it|them|that|everything) (all )?back|revert|change (it|them) back)\b`)
+	tidyRe  = regexp.MustCompile(`\b(clean|tidy|organi[sz]e|sort|declutter|straighten)\b`)
+	yesRe   = regexp.MustCompile(`^(yes|yeah|yep|yup|sure|ok|okay|go|go ahead|do it|go for it|please do|sounds good)\b`)
+	noRe    = regexp.MustCompile(`^(no|nope|nah|cancel|stop|don't|do not|never mind|nevermind|wait)\b`)
+)
+
+func words(text string) []string {
+	return strings.Fields(notWord.ReplaceAllString(strings.ToLower(text), " "))
+}
+
+// Addressed reports whether a transcript opens with the assistant's name,
+// after optional fillers such as "hey" or "okay", and returns what follows.
+// "Hey, Juno, clean up" and "Okay Juno undo that" are both addressed.
+func Addressed(transcript, name string) (rest string, ok bool) {
+	w := words(transcript)
+	for len(w) > 0 && fillers[w[0]] {
+		w = w[1:]
+	}
+	if len(w) == 0 || w[0] != strings.ToLower(name) {
+		return "", false
+	}
+	return strings.Join(w[1:], " "), true
+}
+
+// Request reads the intent of words addressed to the assistant.
+func Request(rest string) Intent {
+	switch {
+	case undoRe.MatchString(rest):
+		return Undo
+	case tidyRe.MatchString(rest):
+		return Tidy
+	}
+	return None
+}
+
+// Confirmation reads a reply to "Should I go ahead?". The name is not needed:
+// the assistant has just asked a question. Anything unclear is None.
+func Confirmation(transcript, name string) Intent {
+	if rest, ok := Addressed(transcript, name); ok {
+		transcript = rest
+	}
+	w := words(transcript)
+	text := strings.Join(w, " ")
+	switch {
+	case noRe.MatchString(text):
+		return No
+	case yesRe.MatchString(text) && len(w) <= 4:
+		// A yes moves files, so only a short reply counts. "Okay, so now it is
+		// asking me..." is someone talking, not agreeing.
+		return Yes
+	}
+	return None
+}
