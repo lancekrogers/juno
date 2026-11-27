@@ -183,16 +183,52 @@ func words(text string) []string {
 
 // Addressed reports whether a transcript opens with the assistant's name,
 // after optional fillers such as "hey" or "okay", and returns what follows.
-// "Hey, Juno, clean up" and "Okay Juno undo that" are both addressed.
+// "Hey, Juno, clean up" and "Okay Juno undo that" are both addressed, and so
+// is a near miss of the name such as "Hey Jumel".
 func Addressed(transcript, name string) (rest string, ok bool) {
 	w := words(transcript)
 	for len(w) > 0 && fillers[w[0]] {
 		w = w[1:]
 	}
-	if len(w) == 0 || w[0] != strings.ToLower(name) {
+	if len(w) == 0 || !soundsLike(w[0], strings.ToLower(name)) {
 		return "", false
 	}
 	return strings.Join(w[1:], " "), true
+}
+
+// soundsLike accepts the name as a transcriber tends to mishear it: the same
+// first two letters and only a few letters different, so "Juno" also matches
+// "Junot", "Juneau" and "Jumel". Being loose here is safe because a tidy is
+// always confirmed and an undo only restores.
+func soundsLike(heard, name string) bool {
+	if heard == name {
+		return true
+	}
+	if len(name) < 3 || len(heard) < 2 || heard[:2] != name[:2] {
+		return false
+	}
+	return distance(heard, name) <= len(name)/2+1
+}
+
+// distance is the number of single-letter edits between two words.
+func distance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur := make([]int, len(b)+1)
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev = cur
+	}
+	return prev[len(b)]
 }
 
 // Request reads the intent of words addressed to the assistant.

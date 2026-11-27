@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -29,6 +30,11 @@ func New(base, model, voice string) *Client {
 	return &Client{Base: strings.TrimRight(base, "/"), Model: model, Voice: voice, HTTP: &http.Client{Timeout: 5 * time.Minute}}
 }
 
+// ErrAnswer marks a reply that arrived but could not be used, as opposed to
+// the model being unreachable. Builds of the model differ in how much they
+// write, so a caller should be able to carry on past one bad answer.
+var ErrAnswer = errors.New("model answer is not the expected JSON")
+
 type message struct {
 	Role    string   `json:"role"`
 	Content string   `json:"content"`
@@ -50,7 +56,7 @@ func (c *Client) Chat(ctx context.Context, system, user string, media []byte, sc
 		// load the model at the server default. Asking for a different size here
 		// makes Ollama reload the model on every switch between looking and
 		// talking (measured: 5 to 7 s each time).
-		"options": map[string]any{"temperature": temperature, "num_predict": 200, "seed": 42},
+		"options": map[string]any{"temperature": temperature, "num_predict": 400, "seed": 42},
 	}
 	var reply struct {
 		Message struct {
@@ -61,7 +67,7 @@ func (c *Client) Chat(ctx context.Context, system, user string, media []byte, sc
 		return err
 	}
 	if err := json.Unmarshal([]byte(reply.Message.Content), out); err != nil {
-		return fmt.Errorf("model answer is not the expected JSON: %w", err)
+		return fmt.Errorf("%w: %v", ErrAnswer, err)
 	}
 	return nil
 }

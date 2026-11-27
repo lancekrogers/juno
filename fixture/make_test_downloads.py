@@ -9,7 +9,7 @@ Usage:  ./make_test_downloads.py [--out DIR] [--no-audio]
 
 Everything in it is invented. Photos are pinned public images from
 picsum.photos (cached under ~/.cache/omni-folder-tidy). Voice memos are
-rendered with `samantha render` and need ffmpeg. The output folder is rebuilt
+rendered with `samantha render`, or macOS `say` when that is missing, and need ffmpeg. The output folder is rebuilt
 from scratch each run; expected answers go to manifest.json next to this
 script, not into the folder the model sees.
 """
@@ -225,7 +225,14 @@ def memos(out):
         if not wav.exists():
             txt = CACHE / "memo.txt"
             txt.write_text(text + "\n")
-            subprocess.run(["samantha", "render", str(txt), "--out", str(wav), "--json"], check=True, capture_output=True, cwd="/tmp")
+            if shutil.which("samantha"):
+                subprocess.run(["samantha", "render", str(txt), "--out", str(wav), "--json"], check=True, capture_output=True, cwd="/tmp")
+            elif shutil.which("say"):  # macOS built-in voice
+                aiff = CACHE / "memo.aiff"
+                subprocess.run(["say", "-o", str(aiff), "-f", str(txt)], check=True)
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(aiff), "-ar", "24000", "-ac", "1", str(wav)], check=True)
+            else:
+                sys.exit("voice memos need `samantha` or macOS `say`; pass --no-audio to skip them")
         if dst.suffix == ".wav":
             shutil.copy(wav, dst)
         else:
