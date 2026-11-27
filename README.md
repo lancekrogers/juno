@@ -6,7 +6,7 @@ Say "Hey Juno, clean up my Downloads". Juno looks at every picture and document,
 
 Everything runs on your machine. Nothing is uploaded and nothing is ever deleted.
 
-Status: first working run on Linux and macOS. Not yet tried with a person talking into a real microphone; see Limits. Not yet tried with a real microphone and speakers; see Limits.
+Status: first working run on Linux and macOS. Not yet tried with a person talking into a real microphone; see Limits.
 
 ## Needs
 
