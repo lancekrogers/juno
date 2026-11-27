@@ -37,14 +37,14 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: juno tidy|undo|listen <folder>")
+		return errors.New("usage: juno tidy|trash|undo|listen <folder>")
 	}
 	fs := flag.NewFlagSet("juno "+args[0], flag.ContinueOnError)
 	host := fs.String("host", "http://127.0.0.1:11434", "Ollama address")
 	model := fs.String("model", "lfm3-omni", "local multimodal model")
 	speaker := fs.String("voice", "female-american-english", "voice the assistant speaks with")
 	name := fs.String("name", "Juno", "name the assistant answers to")
-	yes := fs.Bool("yes", false, "tidy: apply the plan without asking")
+	yes := fs.Bool("yes", false, "tidy, trash: go ahead without asking")
 	mute := fs.Bool("mute", false, "listen: print replies instead of speaking them")
 	keep := fs.String("keep-audio", "", "listen: save everything heard as WAV files in this folder, to check the microphone")
 	var wavs wavList
@@ -101,6 +101,29 @@ func run(args []string) error {
 		result, err := tidy.Apply(dir, plan)
 		fmt.Println(applied(result))
 		return err
+	case "trash":
+		names, err := tidy.Trashable(dir)
+		if err != nil {
+			return err
+		}
+		if len(names) == 0 {
+			fmt.Println(noDuplicates)
+			return nil
+		}
+		for _, n := range names {
+			fmt.Println("  " + n)
+		}
+		if !*yes {
+			fmt.Printf("Move %s to the Trash? [y/N] ", count(len(names), "duplicate"))
+			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+			if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
+				fmt.Println("Nothing was changed.")
+				return nil
+			}
+		}
+		result, err := tidy.TrashDuplicates(dir)
+		fmt.Println(trashed(result))
+		return err
 	case "undo":
 		result, err := tidy.Undo(dir)
 		if err != nil && result.Moved == 0 {
@@ -155,8 +178,34 @@ func applied(r tidy.Result) string {
 	return s + " Say undo if you want everything back."
 }
 
+const noDuplicates = "There are no duplicates set aside in this folder."
+
+func count(n int, thing string) string {
+	if n == 1 {
+		return "1 " + thing
+	}
+	return fmt.Sprintf("%d %ss", n, thing)
+}
+
+func trashed(r tidy.Result) string {
+	s := fmt.Sprintf("I moved %s to the Trash.", count(r.Moved, "duplicate"))
+	if len(r.Skipped) > 0 {
+		s += fmt.Sprintf(" I could not move %d: %s.", len(r.Skipped), strings.Join(r.Skipped, "; "))
+	}
+	if r.Moved == 0 {
+		return s
+	}
+	if r.Moved == 1 {
+		return "Done. " + s + " Say undo if you want it back."
+	}
+	return "Done. " + s + " Say undo if you want them back."
+}
+
 func undone(r tidy.Result) string {
-	s := fmt.Sprintf("I put %d files back where they were.", r.Moved)
+	s := fmt.Sprintf("I put %s back where they were.", count(r.Moved, "file"))
+	if r.FromTrash {
+		s = fmt.Sprintf("I took %s back out of the Trash.", count(r.Moved, "file"))
+	}
 	if len(r.Skipped) > 0 {
 		s += fmt.Sprintf(" I could not put back %d: %s.", len(r.Skipped), strings.Join(r.Skipped, "; "))
 	}
@@ -227,8 +276,8 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 	}
 	fmt.Printf("Listening. Say \"Hey %s, clean up my Downloads\". Ctrl-C, or q and Enter, to quit.\n", name)
 
-	var pending *tidy.Plan
-	asked := 0 // times the pending plan's question has been repeated
+	var pending func() string // what a "yes" will do; returns what to say after
+	asked := 0                // times the pending plan's question has been repeated
 	for {
 		if fromFiles && len(wavs) == 0 {
 			return nil
@@ -241,16 +290,11 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 			return err
 		}
 		if pending != nil {
-			plan := pending
+			do := pending
 			pending = nil
 			switch voice.Confirmation(text, name) {
 			case voice.Yes:
-				result, err := tidy.Apply(dir, plan)
-				if err != nil && result.Moved == 0 {
-					say("I could not do that. " + err.Error() + ".")
-					continue
-				}
-				say(applied(result))
+				say(do())
 				continue
 			case voice.No:
 				say("Okay. Nothing was changed.")
@@ -259,7 +303,7 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 			// Not a clear yes or no. Ask once more, then give up out loud so a
 			// later "yes" is not silently ignored.
 			if asked == 0 {
-				asked, pending = 1, plan
+				asked, pending = 1, do
 				say("Sorry, I need a yes or a no. Should I go ahead?")
 			} else {
 				say("I will leave it. Nothing was changed.")
@@ -285,7 +329,41 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 			}
 			fmt.Println(plan.Summary())
 			say(plan.Spoken() + " Should I go ahead?")
-			pending, asked = plan, 0
+			asked = 0
+			pending = func() string {
+				result, err := tidy.Apply(dir, plan)
+				if err != nil && result.Moved == 0 {
+					return "I could not do that. " + err.Error() + "."
+				}
+				s := applied(result)
+				if n := plan.Counts[tidy.Duplicates]; n > 0 {
+					s += fmt.Sprintf(" I set %s aside. Say delete the duplicates to move them to the Trash.", count(n, "duplicate"))
+				}
+				return s
+			}
+		case voice.Trash:
+			names, err := tidy.Trashable(dir)
+			if err != nil {
+				say("I can't. " + err.Error() + ".")
+				continue
+			}
+			if len(names) == 0 {
+				say(noDuplicates)
+				continue
+			}
+			there, them := "are "+count(len(names), "duplicate"), "them"
+			if len(names) == 1 {
+				there, them = "is 1 duplicate", "it"
+			}
+			say("There " + there + ". I will move " + them + " to the Trash, where you can still get " + them + " back. Should I go ahead?")
+			asked = 0
+			pending = func() string {
+				result, err := tidy.TrashDuplicates(dir)
+				if err != nil && result.Moved == 0 {
+					return "I could not do that. " + err.Error() + "."
+				}
+				return trashed(result)
+			}
 		case voice.Undo:
 			result, err := tidy.Undo(dir)
 			if err != nil && result.Moved == 0 {
@@ -294,7 +372,7 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 			}
 			say(undone(result))
 		default:
-			say("I can tidy this folder, or undo the last tidy. Which would you like?")
+			say("I can tidy this folder, delete the duplicates, or undo the last thing I did. Which would you like?")
 		}
 	}
 }

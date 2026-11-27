@@ -17,7 +17,11 @@ ready dir:
 tidy dir=folder: (ready dir)
     {{ run }} tidy "{{ dir }}"
 
-# Put the test folder back the way it was
+# Move the set-aside duplicates to the system Trash
+trash dir=folder:
+    {{ run }} trash "{{ dir }}"
+
+# Undo the last thing done to the test folder
 undo dir=folder:
     {{ run }} undo "{{ dir }}"
 
