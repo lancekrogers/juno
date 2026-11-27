@@ -14,8 +14,9 @@ const JournalName = ".juno-undo.json"
 // Result reports what actually happened, taken from the journal and not from
 // the plan.
 type Result struct {
-	Moved   int
-	Skipped []string
+	Moved     int
+	Skipped   []string
+	FromTrash bool // Undo: the files came back out of the Trash
 }
 
 // Apply carries out the plan. It never overwrites or deletes: a move whose
@@ -62,24 +63,48 @@ func Apply(dir string, plan *Plan) (Result, error) {
 // journalFile is the undo log: the moves made, and the folders that did not
 // exist before the tidy.
 type journalFile struct {
-	Moves   []Move   `json:"moves"`
-	Created []string `json:"created"`
+	Moves   []Move    `json:"moves"`
+	Created []string  `json:"created"`
+	Trashed []Trashed `json:"trashed,omitempty"`
 }
 
-// Undo puts every journaled file back where it was, removes folders the tidy
-// created if they are now empty, and deletes the journal once everything is
+func readJournal(path string) (journalFile, error) {
+	var done journalFile
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return done, err
+	}
+	if err := json.Unmarshal(data, &done); err != nil {
+		return done, fmt.Errorf("undo log is damaged: %w", err)
+	}
+	return done, nil
+}
+
+// Undo reverses the newest action in the undo log. If files were sent to the
+// Trash it takes those back out. Otherwise it puts every
+// journaled file back where it was, removes folders the tidy created if they are now empty, and deletes the journal once everything is
 // back. Folders that existed before the tidy are never removed.
 func Undo(dir string) (Result, error) {
 	journal := filepath.Join(dir, JournalName)
-	data, err := os.ReadFile(journal)
+	done, err := readJournal(journal)
 	if errors.Is(err, os.ErrNotExist) {
 		return Result{}, errors.New("there is nothing to undo in this folder")
 	} else if err != nil {
 		return Result{}, err
 	}
-	var done journalFile
-	if err := json.Unmarshal(data, &done); err != nil {
-		return Result{}, fmt.Errorf("undo log is damaged: %w", err)
+	// The newest action is undone first: files sent to the Trash come back
+	// before the tidy itself is reversed by a second undo.
+	if len(done.Trashed) > 0 {
+		result := Result{FromTrash: true}
+		done.Trashed = restore(dir, done.Trashed, &result)
+		var failed error
+		if result.Moved == 0 {
+			failed = errors.New("I could not take the files back out of the Trash")
+		}
+		if len(done.Trashed) == 0 && len(done.Moves) == 0 {
+			return result, errors.Join(failed, os.Remove(journal))
+		}
+		return result, errors.Join(failed, writeJournal(journal, done))
 	}
 	var result Result
 	var remaining []Move

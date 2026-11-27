@@ -32,6 +32,8 @@ func TestAddressed(t *testing.T) {
 func TestRequest(t *testing.T) {
 	cases := map[string]Intent{
 		"clean up my downloads": Tidy, "can you tidy up my downloads": Tidy, "organize this folder": Tidy,
+		"delete the duplicates": Trash, "get rid of the duplicate files": Trash, "can you throw away those copies": Trash,
+		"empty the duplicates folder": Trash, "put the duplicates back": Undo, "delete everything": None,
 		"undo that": Undo, "put everything back": Undo, "what is the weather": None, "": None,
 	}
 	for in, want := range cases {

@@ -172,6 +172,7 @@ const (
 	None Intent = iota
 	Tidy
 	Undo
+	Trash // move the set-aside duplicates to the system Trash
 	Yes
 	No
 )
@@ -179,7 +180,8 @@ const (
 var (
 	notWord = regexp.MustCompile(`[^a-z0-9' ]+`)
 	fillers = map[string]bool{"hey": true, "ok": true, "okay": true, "hi": true, "hello": true, "yo": true}
-	undoRe  = regexp.MustCompile(`\b(undo|put (it|them|that|everything) (all )?back|revert|change (it|them) back)\b`)
+	undoRe  = regexp.MustCompile(`\b(undo|(put|bring|take|get|move) (it|them|that|those|everything|the \w+|my \w+) (all )?back|restore|revert|change (it|them) back)\b`)
+	trashRe = regexp.MustCompile(`\b(delete|trash|remove|erase|get rid of|throw (away|out)|empty|clear( out)?|clean out)\b.*\b(duplicates?|copies)\b`)
 	tidyRe  = regexp.MustCompile(`\b(clean|tidy|organi[sz]e|sort|declutter|straighten)\b`)
 	yesRe   = regexp.MustCompile(`^(yes|yeah|yep|yup|sure|ok|okay|go|go ahead|do it|go for it|please do|sounds good)\b`)
 	noRe    = regexp.MustCompile(`^(no|nope|nah|cancel|stop|don't|do not|never mind|nevermind|wait)\b`)
@@ -244,6 +246,8 @@ func Request(rest string) Intent {
 	switch {
 	case undoRe.MatchString(rest):
 		return Undo
+	case trashRe.MatchString(rest):
+		return Trash
 	case tidyRe.MatchString(rest):
 		return Tidy
 	}

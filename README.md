@@ -4,7 +4,7 @@ Tidy a messy folder by talking to it, with a small local multimodal model.
 
 Say "Hey Juno, clean up my Downloads". Juno looks at every picture and document, listens to every voice memo, tells you its plan, and waits. Say "yes" and the folder is sorted into folders with sensible file names. Say "Hey Juno, undo that" and everything goes back.
 
-Everything runs on your machine. Nothing is uploaded and nothing is ever deleted.
+Everything runs on your machine. Nothing is uploaded and nothing is ever erased: the only "delete" Juno knows is moving duplicates to the system Trash, and undo takes them back out.
 
 Status: first working run on Linux and macOS. Not yet tried with a person talking into a real microphone; see Limits.
 
@@ -21,7 +21,8 @@ Status: first working run on Linux and macOS. Not yet tried with a person talkin
 go build -o juno ./cmd/juno
 
 ./juno tidy   ~/Downloads     # show the plan, ask, then apply it
-./juno undo   ~/Downloads     # put everything back
+./juno trash  ~/Downloads     # move the set-aside duplicates to the Trash
+./juno undo   ~/Downloads     # reverse the last thing done
 ./juno listen ~/Downloads     # the same by voice
 ```
 
@@ -37,7 +38,9 @@ The model does one small thing per file: say what it is, then suggest a name. Th
 - **Folders are chosen by file type, not by the model:** Photos, Screenshots, Documents, Voice Memos, Installers, Archives, Other.
 - **Exact duplicates** are found by content and set aside in Duplicates, keeping the copy with the cleaner name.
 - **Unfinished downloads** are left alone. Existing subfolders are not touched.
-- **Nothing is overwritten or deleted.** A move whose target exists is skipped.
+- **Nothing is overwritten or erased.** A move whose target exists is skipped.
+- **"Hey Juno, delete the duplicates"** moves what is in Duplicates to the system Trash after a yes. On Linux the Trash record is written too, so a file manager can restore the files.
+- **Undo reverses the newest action first:** one undo takes the duplicates back out of the Trash, a second puts the folder back as it was. If the Trash was emptied in between, those files are gone and Juno says so.
 - **Every move is written to `.juno-undo.json`** in the folder as it happens. Undo replays it backwards.
 - **What Juno says it did comes from that log**, never from the model.
 - **Juno only acts on words that start with its name**, except a plain "yes" or "no" right after it asks whether to go ahead. It does not listen while it is speaking.
