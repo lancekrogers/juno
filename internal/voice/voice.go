@@ -7,11 +7,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"errors"
+	"fmt"
 	"io"
 	"math"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -23,17 +26,24 @@ const (
 
 // Record captures one utterance: it waits for speech, then stops after a
 // short silence. It returns a 16 kHz mono PCM16 WAV, or nil if nothing was
-// said before the context ended. Uses arecord (ALSA / PipeWire).
+// said before the context ended. Uses arecord on Linux (ALSA / PipeWire) and
+// ffmpeg on macOS (the default input device).
 func Record(ctx context.Context) ([]byte, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw")
+	if runtime.GOOS == "darwin" {
+		cmd = exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+			"-f", "avfoundation", "-i", ":default", "-ac", "1", "-ar", "16000", "-f", "s16le", "-flush_packets", "1", "-")
+	}
+	var complaint bytes.Buffer
+	cmd.Stderr = &complaint
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, errors.New("could not start the microphone (arecord): " + err.Error())
+		return nil, fmt.Errorf("could not start the microphone (%s): %w", cmd.Path, err)
 	}
 	defer cmd.Wait()
 	defer cancel()
@@ -53,7 +63,9 @@ func Record(ctx context.Context) ([]byte, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, errors.New("microphone stopped: " + err.Error())
+			cancel()
+			cmd.Wait()
+			return nil, fmt.Errorf("microphone stopped (%s): %s %w", filepath.Base(cmd.Path), strings.TrimSpace(complaint.String()), err)
 		}
 		level := rms(buf)
 		seen++
@@ -123,8 +135,23 @@ func wav(pcm []byte) []byte {
 func Play(ctx context.Context, wavData []byte) error {
 	cmd := exec.CommandContext(ctx, "aplay", "-q", "-")
 	cmd.Stdin = bytes.NewReader(wavData)
-	if err := cmd.Run(); err != nil {
-		return errors.New("could not play audio (aplay): " + err.Error())
+	if runtime.GOOS == "darwin" { // afplay only plays files
+		f, err := os.CreateTemp("", "juno-*.wav")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(f.Name())
+		_, err = f.Write(wavData)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return err
+		}
+		cmd = exec.CommandContext(ctx, "afplay", f.Name())
+	}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("could not play audio (%s): %s %w", filepath.Base(cmd.Path), strings.TrimSpace(string(out)), err)
 	}
 	time.Sleep(150 * time.Millisecond) // let the room go quiet
 	return nil
