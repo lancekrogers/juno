@@ -12,7 +12,7 @@ Status: first working run on Linux and macOS. Not yet tried with a person talkin
 
 - [Ollama](https://ollama.com) 0.40.13 or newer with the `lfm3-omni` model
 - `pdftoppm` (poppler) and `ffmpeg`, to show the model PDFs and recordings
-- For the voice mode: `arecord` and `aplay` on Linux (ALSA or PipeWire); on macOS nothing extra, it uses `ffmpeg` and the built-in `afplay`, and the terminal needs microphone permission
+- For the voice mode on Linux: `arecord` and `aplay` (ALSA or PipeWire). On macOS: nothing extra to install, but building needs the Xcode command line tools (the microphone is read through the miniaudio library), and the terminal needs microphone permission
 - Go 1.27 to build
 
 ## Use
@@ -27,7 +27,7 @@ go build -o juno ./cmd/juno
 
 With [just](https://just.systems): `just build`, `just test all`, `just fixture build`, `just demo tidy`, `just demo listen`. Run `just` to list everything.
 
-`tidy --yes` skips the question. `listen --mute` prints replies instead of speaking them, and `listen --wav clip.wav` uses a recording as the next thing said instead of the microphone. `--name` changes the name Juno answers to.
+`tidy --yes` skips the question. `listen --mute` prints replies instead of speaking them, and `listen --wav clip.wav` uses a recording as the next thing said instead of the microphone. `--name` changes the name Juno answers to. `listen --keep-audio heard` (or `just demo listen-debug`) saves everything Juno hears as WAV files in `heard/` and prints how long and how loud each one was, to check the microphone.
 
 ## How it works
 

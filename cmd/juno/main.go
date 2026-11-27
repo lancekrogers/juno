@@ -44,6 +44,7 @@ func run(args []string) error {
 	name := fs.String("name", "Juno", "name the assistant answers to")
 	yes := fs.Bool("yes", false, "tidy: apply the plan without asking")
 	mute := fs.Bool("mute", false, "listen: print replies instead of speaking them")
+	keep := fs.String("keep-audio", "", "listen: save everything heard as WAV files in this folder, to check the microphone")
 	var wavs wavList
 	fs.Var(&wavs, "wav", "listen: use this recording as the next thing said instead of the microphone (repeatable)")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -61,6 +62,9 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	// After the first Ctrl-C asks for a clean stop, let a second one kill the
+	// program outright instead of being swallowed.
+	go func() { <-ctx.Done(); stop() }()
 	client := omni.New(*host, *model, *speaker)
 
 	switch args[0] {
@@ -93,7 +97,7 @@ func run(args []string) error {
 		fmt.Println(undone(result))
 		return err
 	case "listen":
-		return listen(ctx, dir, client, *name, *mute, wavs)
+		return listen(ctx, dir, client, *name, *mute, wavs, *keep)
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }
@@ -135,7 +139,7 @@ func undone(r tidy.Result) string {
 // listen is the voice loop. The assistant only acts on words that start with
 // its name, except right after it has asked whether to go ahead. It never
 // listens while it is speaking, which stands in for echo cancellation.
-func listen(ctx context.Context, dir string, client *omni.Client, name string, mute bool, wavs []string) error {
+func listen(ctx context.Context, dir string, client *omni.Client, name string, mute bool, wavs []string, keep string) error {
 	say := func(text string) {
 		fmt.Println(name+":", text)
 		if mute {
@@ -149,6 +153,12 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 			fmt.Fprintln(os.Stderr, "juno: (could not speak)", err)
 		}
 	}
+	if keep != "" {
+		if err := os.MkdirAll(keep, 0o755); err != nil {
+			return err
+		}
+	}
+	heard := 0
 	hear := func() (string, error) {
 		var clip []byte
 		var err error
@@ -156,7 +166,20 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 			clip, err = os.ReadFile(wavs[0])
 			wavs = wavs[1:]
 		} else {
-			clip, err = voice.Record(ctx)
+			var rec *voice.Clip
+			if rec, err = voice.Record(ctx); err == nil {
+				clip = rec.WAV
+				heard++
+				note := fmt.Sprintf("recorded %.1f s of audio in %.1f s, peak %d of 32767, speech level %.0f", rec.Seconds, rec.Took, rec.Peak, rec.Threshold)
+				if keep != "" {
+					file := filepath.Join(keep, fmt.Sprintf("heard-%02d.wav", heard))
+					if werr := os.WriteFile(file, clip, 0o644); werr != nil {
+						return "", werr
+					}
+					note += ", saved " + file
+				}
+				fmt.Println("(" + note + ")")
+			}
 		}
 		if err != nil {
 			return "", err
