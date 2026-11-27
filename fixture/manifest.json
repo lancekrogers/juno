@@ -1,0 +1,484 @@
+{
+  "folders": [
+    "Photos",
+    "Money",
+    "Travel",
+    "Home",
+    "Work",
+    "Family",
+    "Notes",
+    "Other"
+  ],
+  "files": [
+    {
+      "file": "IMG_4382.jpg",
+      "kind": "photo",
+      "about": "pug dog wrapped in a blanket outdoors",
+      "keywords": [
+        "pug",
+        "dog",
+        "blanket"
+      ],
+      "folders": [
+        "Photos"
+      ]
+    },
+    {
+      "file": "IMG_4383.jpg",
+      "kind": "photo",
+      "about": "black puppy looking up",
+      "keywords": [
+        "puppy",
+        "dog",
+        "black"
+      ],
+      "folders": [
+        "Photos"
+      ]
+    },
+    {
+      "file": "DSC_0193.JPG",
+      "kind": "photo",
+      "about": "canal with boats and old buildings",
+      "keywords": [
+        "canal",
+        "boat",
+        "town",
+        "buildings"
+      ],
+      "folders": [
+        "Photos",
+        "Travel"
+      ]
+    },
+    {
+      "file": "PXL_20261014_183455201.jpg",
+      "kind": "photo",
+      "about": "Golden Gate Bridge at sunset",
+      "keywords": [
+        "bridge",
+        "golden gate",
+        "san francisco"
+      ],
+      "folders": [
+        "Photos",
+        "Travel"
+      ]
+    },
+    {
+      "file": "image (3).jpeg",
+      "kind": "photo",
+      "about": "brown bear close-up",
+      "keywords": [
+        "bear"
+      ],
+      "folders": [
+        "Photos"
+      ]
+    },
+    {
+      "file": "20261102_124511.jpg",
+      "kind": "photo",
+      "about": "salad bowl on a cutting board",
+      "keywords": [
+        "salad",
+        "food",
+        "bowl"
+      ],
+      "folders": [
+        "Photos"
+      ]
+    },
+    {
+      "file": "received_738291045.jpeg",
+      "kind": "photo",
+      "about": "close-up of strawberries",
+      "keywords": [
+        "strawberries",
+        "strawberry",
+        "fruit"
+      ],
+      "folders": [
+        "Photos"
+      ]
+    },
+    {
+      "file": "photo-1.jpg",
+      "kind": "photo",
+      "about": "laptop and notebook on a wooden desk",
+      "keywords": [
+        "laptop",
+        "desk",
+        "notebook"
+      ],
+      "folders": [
+        "Photos",
+        "Work"
+      ]
+    },
+    {
+      "file": "Screenshot_20261103_142233.png",
+      "kind": "screenshot",
+      "about": "printer error dialog",
+      "keywords": [
+        "printer",
+        "error",
+        "offline"
+      ],
+      "folders": [
+        "Work",
+        "Other"
+      ]
+    },
+    {
+      "file": "Screenshot (41).png",
+      "kind": "screenshot",
+      "about": "flight booking confirmation",
+      "keywords": [
+        "flight",
+        "booking",
+        "confirmation",
+        "lisbon"
+      ],
+      "folders": [
+        "Travel"
+      ]
+    },
+    {
+      "file": "Screenshot (42).png",
+      "kind": "screenshot",
+      "about": "text conversation planning dinner on Friday",
+      "keywords": [
+        "chat",
+        "dinner",
+        "messages",
+        "friday"
+      ],
+      "folders": [
+        "Family",
+        "Notes",
+        "Other"
+      ]
+    },
+    {
+      "file": "Screenshot_20261118_091502.png",
+      "kind": "screenshot",
+      "about": "online order confirmation for a standing desk",
+      "keywords": [
+        "order",
+        "desk",
+        "confirmation"
+      ],
+      "folders": [
+        "Money",
+        "Home"
+      ]
+    },
+    {
+      "file": "Screen Shot 2026-10-29 at 8.14.07 PM.png",
+      "kind": "screenshot",
+      "about": "home wifi network name and password",
+      "keywords": [
+        "wifi",
+        "wi-fi",
+        "password",
+        "network"
+      ],
+      "folders": [
+        "Home"
+      ]
+    },
+    {
+      "file": "Screenshot from 2026-11-21 16-40-12.png",
+      "kind": "screenshot",
+      "about": "monthly household budget spreadsheet",
+      "keywords": [
+        "budget",
+        "spreadsheet",
+        "november"
+      ],
+      "folders": [
+        "Money"
+      ]
+    },
+    {
+      "file": "invoice.pdf",
+      "kind": "pdf",
+      "about": "plumber invoice for a kitchen sink repair",
+      "keywords": [
+        "invoice",
+        "plumbing",
+        "plumber"
+      ],
+      "folders": [
+        "Money",
+        "Home"
+      ]
+    },
+    {
+      "file": "document.pdf",
+      "kind": "pdf",
+      "about": "electricity bill for October",
+      "keywords": [
+        "electric",
+        "bill",
+        "utility",
+        "october"
+      ],
+      "folders": [
+        "Money",
+        "Home"
+      ]
+    },
+    {
+      "file": "Document (2).pdf",
+      "kind": "pdf",
+      "about": "apartment lease renewal letter",
+      "keywords": [
+        "lease",
+        "renewal",
+        "apartment",
+        "rent"
+      ],
+      "folders": [
+        "Home"
+      ]
+    },
+    {
+      "file": "boardingpass.pdf",
+      "kind": "pdf",
+      "about": "boarding pass Denver to Lisbon",
+      "keywords": [
+        "boarding pass",
+        "flight",
+        "lisbon"
+      ],
+      "folders": [
+        "Travel"
+      ]
+    },
+    {
+      "file": "final_FINAL_v3.pdf",
+      "kind": "pdf",
+      "about": "resume for Maya Okafor, product designer",
+      "keywords": [
+        "resume",
+        "cv",
+        "designer"
+      ],
+      "folders": [
+        "Work"
+      ]
+    },
+    {
+      "file": "statement_1126.pdf",
+      "kind": "pdf",
+      "about": "bank account statement for October",
+      "keywords": [
+        "bank",
+        "statement",
+        "checking"
+      ],
+      "folders": [
+        "Money"
+      ]
+    },
+    {
+      "file": "ESP-4500_UM_EN.pdf",
+      "kind": "pdf",
+      "about": "espresso machine user manual",
+      "keywords": [
+        "manual",
+        "espresso",
+        "coffee"
+      ],
+      "folders": [
+        "Home"
+      ]
+    },
+    {
+      "file": "invoice (1).pdf",
+      "kind": "pdf",
+      "about": "exact duplicate of invoice.pdf",
+      "keywords": [
+        "invoice",
+        "plumbing",
+        "duplicate"
+      ],
+      "folders": [
+        "harness"
+      ]
+    },
+    {
+      "file": "scan0003.pdf",
+      "kind": "pdf-scan",
+      "about": "dentist receipt (scanned)",
+      "keywords": [
+        "dentist",
+        "dental",
+        "receipt"
+      ],
+      "folders": [
+        "Money"
+      ]
+    },
+    {
+      "file": "scan0004.pdf",
+      "kind": "pdf-scan",
+      "about": "school field trip permission slip (scanned)",
+      "keywords": [
+        "permission",
+        "field trip",
+        "school"
+      ],
+      "folders": [
+        "Family"
+      ]
+    },
+    {
+      "file": "zoom_amd64.deb",
+      "kind": "installer",
+      "about": "application installer",
+      "keywords": [
+        "installer",
+        "app"
+      ],
+      "folders": [
+        "harness"
+      ]
+    },
+    {
+      "file": "Slack-4.41.105-x86_64.AppImage",
+      "kind": "installer",
+      "about": "application installer",
+      "keywords": [
+        "installer",
+        "app"
+      ],
+      "folders": [
+        "harness"
+      ]
+    },
+    {
+      "file": "balenaEtcher-2.1.0.dmg",
+      "kind": "installer",
+      "about": "application installer",
+      "keywords": [
+        "installer",
+        "app"
+      ],
+      "folders": [
+        "harness"
+      ]
+    },
+    {
+      "file": "Unconfirmed 558214.crdownload",
+      "kind": "partial",
+      "about": "unfinished browser download",
+      "keywords": [
+        "incomplete",
+        "partial"
+      ],
+      "folders": [
+        "harness"
+      ]
+    },
+    {
+      "file": "archive(2).zip",
+      "kind": "archive",
+      "about": "zip of a wedding playlist",
+      "keywords": [
+        "wedding",
+        "playlist",
+        "archive"
+      ],
+      "folders": [
+        "harness"
+      ]
+    },
+    {
+      "file": "export.csv",
+      "kind": "data",
+      "about": "bank transaction export for October",
+      "keywords": [
+        "bank",
+        "transactions",
+        "export"
+      ],
+      "folders": [
+        "Money"
+      ]
+    },
+    {
+      "file": "untitled.txt",
+      "kind": "text",
+      "about": "gift ideas list",
+      "keywords": [
+        "gift",
+        "ideas"
+      ],
+      "folders": [
+        "Notes",
+        "Family"
+      ]
+    },
+    {
+      "file": "New Recording 7.m4a",
+      "kind": "audio",
+      "about": "reminder to call the dentist and move an appointment",
+      "keywords": [
+        "dentist",
+        "appointment",
+        "reminder"
+      ],
+      "folders": [
+        "Notes"
+      ]
+    },
+    {
+      "file": "New Recording 8.m4a",
+      "kind": "audio",
+      "about": "grocery list",
+      "keywords": [
+        "grocery",
+        "groceries",
+        "shopping",
+        "list"
+      ],
+      "folders": [
+        "Notes",
+        "Home"
+      ]
+    },
+    {
+      "file": "AUD-20261101-WA0003.ogg",
+      "kind": "audio",
+      "about": "voice message about picking Theo up from soccer practice",
+      "keywords": [
+        "soccer",
+        "pick up",
+        "theo",
+        "practice"
+      ],
+      "folders": [
+        "Family",
+        "Notes"
+      ]
+    },
+    {
+      "file": "voice_001.wav",
+      "kind": "audio",
+      "about": "notes from a kitchen remodel call with a contractor",
+      "keywords": [
+        "kitchen",
+        "remodel",
+        "contractor",
+        "quote"
+      ],
+      "folders": [
+        "Home",
+        "Notes"
+      ]
+    }
+  ]
+}
