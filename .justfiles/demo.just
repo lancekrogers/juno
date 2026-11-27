@@ -28,3 +28,7 @@ listen dir=folder: (ready dir)
 # Voice mode with replies printed instead of spoken
 listen-mute dir=folder: (ready dir)
     {{ run }} listen --mute "{{ dir }}"
+
+# Voice mode, saving everything heard to heard/ to check the microphone
+listen-debug dir=folder: (ready dir)
+    {{ run }} listen --keep-audio heard "{{ dir }}"

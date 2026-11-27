@@ -24,29 +24,27 @@ const (
 	frame      = sampleRate * 30 / 1000 // 30 ms of samples
 )
 
+// Clip is one recorded utterance with the numbers needed to tell a bad
+// recording from a bad transcription.
+type Clip struct {
+	WAV       []byte  // 16 kHz mono PCM16
+	Seconds   float64 // length of the audio
+	Took      float64 // wall-clock seconds from the first loud frame to the end
+	Peak      int     // loudest sample, 0 to 32767
+	Threshold float64 // level that counted as speech
+}
+
 // Record captures one utterance: it waits for speech, then stops after a
-// short silence. It returns a 16 kHz mono PCM16 WAV, or nil if nothing was
-// said before the context ended. Uses arecord on Linux (ALSA / PipeWire) and
-// ffmpeg on macOS (the default input device).
-func Record(ctx context.Context) ([]byte, error) {
+// short silence. The microphone is opened by openMic, which differs per
+// system.
+func Record(ctx context.Context) (*Clip, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "arecord", "-q", "-f", "S16_LE", "-r", "16000", "-c", "1", "-t", "raw")
-	if runtime.GOOS == "darwin" {
-		cmd = exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-			"-f", "avfoundation", "-i", ":default", "-ac", "1", "-ar", "16000", "-f", "s16le", "-flush_packets", "1", "-")
-	}
-	var complaint bytes.Buffer
-	cmd.Stderr = &complaint
-	out, err := cmd.StdoutPipe()
+	out, err := openMic(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("could not start the microphone (%s): %w", cmd.Path, err)
-	}
-	defer cmd.Wait()
-	defer cancel()
+	defer out.Close()
 
 	const (
 		startFrames = 3              // ~90 ms of speech to begin
@@ -58,14 +56,13 @@ func Record(ctx context.Context) ([]byte, error) {
 	var floor float64 // running estimate of room noise
 	var recent, speech [][]byte
 	loud, quiet, speaking, seen := 0, 0, false, 0
+	var began time.Time
 	for {
 		if _, err := io.ReadFull(out, buf); err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			cancel()
-			cmd.Wait()
-			return nil, fmt.Errorf("microphone stopped (%s): %s %w", filepath.Base(cmd.Path), strings.TrimSpace(complaint.String()), err)
+			return nil, fmt.Errorf("microphone stopped: %w", err)
 		}
 		level := rms(buf)
 		seen++
@@ -87,7 +84,7 @@ func Record(ctx context.Context) ([]byte, error) {
 				floor = floor*0.95 + level*0.05
 			}
 			if loud >= startFrames {
-				speaking, speech, quiet = true, recent, 0
+				speaking, speech, quiet, began = true, recent, 0, time.Now()
 			}
 			continue
 		}
@@ -98,7 +95,9 @@ func Record(ctx context.Context) ([]byte, error) {
 			quiet++
 		}
 		if quiet >= endSilence || len(speech) >= maxFrames {
-			return wav(bytes.Join(speech, nil)), nil
+			pcm := bytes.Join(speech, nil)
+			return &Clip{WAV: wav(pcm), Seconds: float64(len(pcm)) / 2 / sampleRate, Took: time.Since(began).Seconds() + preRoll*0.03,
+				Peak: peak(pcm), Threshold: threshold}, nil
 		}
 	}
 }
@@ -110,6 +109,15 @@ func rms(pcm []byte) float64 {
 		sum += s * s
 	}
 	return math.Sqrt(sum / float64(len(pcm)/2))
+}
+
+func peak(pcm []byte) int {
+	top := 0
+	for i := 0; i+1 < len(pcm); i += 2 {
+		v := int(int16(binary.LittleEndian.Uint16(pcm[i:])))
+		top = max(top, v, -v)
+	}
+	return top
 }
 
 func wav(pcm []byte) []byte {
