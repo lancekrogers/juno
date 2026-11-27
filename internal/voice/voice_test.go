@@ -13,7 +13,12 @@ func TestAddressed(t *testing.T) {
 		{"Juno!", "", true},
 		{"I told Juno to clean up.", "", false},
 		{"Clean up my downloads.", "", false},
-		{"Hey Junot, clean up.", "", false},
+		{"Hey Junot, clean up.", "clean up", true},
+		{"Hey, Jumel, clean up my downloads.", "clean up my downloads", true},
+		{"Juneau, undo that.", "undo that", true},
+		{"Hey Siri, clean up.", "", false},
+		{"Jason, clean up.", "", false},
+		{"You should clean up.", "", false},
 		{"", "", false},
 	}
 	for _, c := range cases {

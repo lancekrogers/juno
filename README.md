@@ -6,7 +6,7 @@ Say "Hey Juno, clean up my Downloads". Juno looks at every picture and document,
 
 Everything runs on your machine. Nothing is uploaded and nothing is ever deleted.
 
-Status: first working run on Linux; macOS voice support is written but untested. Not yet tried with a real microphone and speakers; see Limits.
+Status: first working run on Linux and macOS. Not yet tried with a person talking into a real microphone; see Limits. Not yet tried with a real microphone and speakers; see Limits.
 
 ## Needs
 
@@ -44,7 +44,7 @@ The model does one small thing per file: say what it is, then suggest a name. Th
 
 ## Test folder
 
-`fixture/make_test_downloads.py` builds `test-downloads/`: 35 invented files with the usual bad names (photos, screenshots, PDFs, scans, voice memos, installers). Run it again to reset the folder. It needs `uv`, `ffmpeg` and `samantha` for the voice memos; pass `--no-audio` to skip those.
+`fixture/make_test_downloads.py` builds `test-downloads/`: 35 invented files with the usual bad names (photos, screenshots, PDFs, scans, voice memos, installers). Run it again to reset the folder. It needs `uv` and `ffmpeg`. The voice memos are spoken with `samantha`, or with the built-in `say` on macOS; pass `--no-audio` to skip them. `just demo tidy` and `just demo listen` build the folder first if it is missing.
 
 ```sh
 ./fixture/make_test_downloads.py
@@ -57,5 +57,5 @@ The model does one small thing per file: say what it is, then suggest a name. Th
 - Juno uses the model at Ollama's default context size and sends no size of its own, so looking and talking do not make Ollama reload it. If something else on the machine is using `lfm3-omni` at another size, the two will keep reloading it on each other.
 - On the 35-file test folder, looking takes about 20 seconds and the spoken plan about 9, so an unedited run is closer to 40 seconds than 30.
 - A few names are still awkward, such as the zip named after its file list.
-- Built and run on Linux. The macOS microphone and speaker path has not been run on a Mac yet.
+- Run on Linux and on macOS (Apple silicon). The two builds of the model name files a little differently.
 - A whole folder is looked at in one go; very large folders have not been tried.
