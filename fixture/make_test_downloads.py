@@ -5,7 +5,7 @@
 # ///
 """Build a messy, realistic test Downloads folder for the omni-folder-tidy demo.
 
-Usage:  ./make_test_downloads.py [--out DIR] [--no-audio]
+Usage:  ./make_test_downloads.py [--out DIR] [--no-audio] [--small]
 
 Everything in it is invented. Photos are pinned public images from
 picsum.photos (cached under ~/.cache/omni-folder-tidy). Voice memos are
@@ -281,10 +281,20 @@ EXPECTED = {
 }
 
 
+# The short demo: one of everything that matters, including the duplicate
+# pair, a scan, two recordings and the unfinished download.
+SMALL = {
+    "IMG_4382.jpg", "DSC_0193.JPG", "PXL_20261014_183455201.jpg", "Screenshot (41).png", "Screenshot_20261103_142233.png",
+    "scan0003.pdf", "invoice.pdf", "invoice (1).pdf", "final_FINAL_v3.pdf", "document.pdf",
+    "New Recording 7.m4a", "AUD-20261101-WA0003.ogg", "zoom_amd64.deb", "Unconfirmed 558214.crdownload",
+}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=HERE.parent / "test-downloads")
     ap.add_argument("--no-audio", action="store_true")
+    ap.add_argument("--small", action="store_true", help="only 14 of the files, for a short demo")
     a = ap.parse_args()
     out = a.out.resolve()
     if out.exists():
@@ -295,12 +305,19 @@ def main():
     photos(out); screenshots(out); pdfs(out); other(out)
     if not a.no_audio:
         memos(out)
+    if a.small:
+        for p in out.iterdir():
+            if p.name not in SMALL:
+                p.unlink()
     # spread modification times over the last ~8 weeks so the folder looks lived in
     rnd, base = random.Random(11), 1795564800  # 2026-11-25
     for p in sorted(out.iterdir()):
         t = base - rnd.randint(0, 56 * 86400)
         os.utime(p, (t, t))
     (out / ".omni-test-folder").write_text("made by make_test_downloads.py; safe to delete\n")
+    if a.small or a.no_audio:  # the manifest describes the full folder; leave it alone
+        print(f"{len(list(out.iterdir())) - 1} files in {out}")
+        return
     for m in MANIFEST:
         m["folders"] = EXPECTED[m["file"]]
     (HERE / "manifest.json").write_text(json.dumps({"folders": FOLDERS, "files": MANIFEST}, indent=2) + "\n")

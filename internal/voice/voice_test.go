@@ -43,6 +43,18 @@ func TestRequest(t *testing.T) {
 	}
 }
 
+func TestPlace(t *testing.T) {
+	cases := map[string]string{
+		"clean up my downloads": "Downloads", "tidy the download folder": "Downloads", "organize my desktop": "Desktop",
+		"sort my documents": "Documents", "clean this up": "", "tidy up slash etc": "", "delete the duplicates": "",
+	}
+	for in, want := range cases {
+		if got := Place(in); got != want {
+			t.Errorf("Place(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestConfirmation(t *testing.T) {
 	cases := map[string]Intent{
 		"Yes, go ahead.": Yes, "Yeah.": Yes, "Okay.": Yes, "Go ahead": Yes, "Hey Juno, yes.": Yes,
