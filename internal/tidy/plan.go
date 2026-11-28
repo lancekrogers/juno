@@ -65,6 +65,9 @@ var (
 	copySuffix = regexp.MustCompile(`(?i)( \(\d+\)| copy( \d+)?|\(\d+\))$`)
 )
 
+// Folders is every folder a plan can use, in the order they are shown.
+var Folders = []string{Photos, Screenshots, Documents, VoiceMemos, Installers, Archives, Other, Duplicates}
+
 func set(items ...string) map[string]bool {
 	m := make(map[string]bool, len(items))
 	for _, item := range items {

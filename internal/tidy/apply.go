@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // JournalName is the undo log kept inside the tidied folder.
@@ -99,7 +100,7 @@ func Undo(dir string) (Result, error) {
 		done.Trashed = restore(dir, done.Trashed, &result)
 		var failed error
 		if result.Moved == 0 {
-			failed = errors.New("I could not take the files back out of the Trash")
+			failed = errors.New("I could not take the files back out of the Trash: " + strings.Join(result.Skipped, "; "))
 		}
 		if len(done.Trashed) == 0 && len(done.Moves) == 0 {
 			return result, errors.Join(failed, os.Remove(journal))

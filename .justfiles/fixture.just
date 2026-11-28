@@ -9,6 +9,10 @@ set working-directory := '..'
 build:
     ./fixture/make_test_downloads.py
 
+# A 14-file version for a short demo
+small:
+    ./fixture/make_test_downloads.py --small
+
 # The same without voice memos (no samantha needed)
 no-audio:
     ./fixture/make_test_downloads.py --no-audio

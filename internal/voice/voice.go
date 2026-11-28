@@ -182,6 +182,7 @@ var (
 	fillers = map[string]bool{"hey": true, "ok": true, "okay": true, "hi": true, "hello": true, "yo": true}
 	undoRe  = regexp.MustCompile(`\b(undo|(put|bring|take|get|move) (it|them|that|those|everything|the \w+|my \w+) (all )?back|restore|revert|change (it|them) back)\b`)
 	trashRe = regexp.MustCompile(`\b(delete|trash|remove|erase|get rid of|throw (away|out)|empty|clear( out)?|clean out)\b.*\b(duplicates?|copies)\b`)
+	placeRe = regexp.MustCompile(`\b(downloads?|desktop|desk top|documents)\b`)
 	tidyRe  = regexp.MustCompile(`\b(clean|tidy|organi[sz]e|sort|declutter|straighten)\b`)
 	yesRe   = regexp.MustCompile(`^(yes|yeah|yep|yup|sure|ok|okay|go|go ahead|do it|go for it|please do|sounds good)\b`)
 	noRe    = regexp.MustCompile(`^(no|nope|nah|cancel|stop|don't|do not|never mind|nevermind|wait)\b`)
@@ -239,6 +240,21 @@ func distance(a, b string) int {
 		prev = cur
 	}
 	return prev[len(b)]
+}
+
+// Place returns the well-known folder a request names ("Downloads",
+// "Desktop" or "Documents"), or "" if it names none. The answer is always one
+// of those three words: no path is ever built from what was heard.
+func Place(rest string) string {
+	switch m := placeRe.FindString(rest); {
+	case strings.HasPrefix(m, "download"):
+		return "Downloads"
+	case strings.HasPrefix(m, "desk"):
+		return "Desktop"
+	case strings.HasPrefix(m, "doc"):
+		return "Documents"
+	}
+	return ""
 }
 
 // Request reads the intent of words addressed to the assistant.

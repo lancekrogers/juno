@@ -37,7 +37,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: juno tidy|trash|undo|listen <folder>")
+		return errors.New("usage: juno tidy|trash|undo <folder>, or juno listen [folder]")
 	}
 	fs := flag.NewFlagSet("juno "+args[0], flag.ContinueOnError)
 	host := fs.String("host", "http://127.0.0.1:11434", "Ollama address")
@@ -52,15 +52,21 @@ func run(args []string) error {
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
-	if fs.NArg() != 1 {
+	// listen may be started without a folder: then the folder is the one
+	// named in the request, out of a short fixed list. A folder given here
+	// always wins over anything said.
+	dir := ""
+	if fs.NArg() > 1 || (fs.NArg() == 0 && args[0] != "listen") {
 		return errors.New("give exactly one folder")
 	}
-	dir, err := filepath.Abs(fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		return fmt.Errorf("%s is not a folder", dir)
+	if fs.NArg() == 1 {
+		var err error
+		if dir, err = filepath.Abs(fs.Arg(0)); err != nil {
+			return err
+		}
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			return fmt.Errorf("%s is not a folder", dir)
+		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
@@ -74,6 +80,7 @@ func run(args []string) error {
 		<-ctx.Done()
 		stop()
 		time.Sleep(2 * time.Second)
+		clearStatus()
 		fmt.Fprintln(os.Stderr, "\njuno: stopped.")
 		os.Exit(130)
 	}()
@@ -81,55 +88,51 @@ func run(args []string) error {
 
 	switch args[0] {
 	case "tidy":
+		banner(dir)
 		plan, err := build(ctx, dir, client)
 		if err != nil {
 			return err
 		}
-		show(plan)
-		fmt.Println(plan.Summary())
+		showPlan(plan)
 		if len(plan.Moves) == 0 {
+			note(plan.Summary())
 			return nil
 		}
-		if !*yes {
-			fmt.Print("Go ahead? [y/N] ")
-			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-			if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
-				fmt.Println("Nothing was changed.")
-				return nil
-			}
+		stats(plan)
+		if !*yes && !confirm("Go ahead?") {
+			note("Nothing was changed.")
+			return nil
 		}
 		result, err := tidy.Apply(dir, plan)
-		fmt.Println(applied(result))
+		success(applied(result))
 		return err
 	case "trash":
+		banner(dir)
 		names, err := tidy.Trashable(dir)
 		if err != nil {
 			return err
 		}
 		if len(names) == 0 {
-			fmt.Println(noDuplicates)
+			note(noDuplicates)
 			return nil
 		}
 		for _, n := range names {
-			fmt.Println("  " + n)
+			note("  " + n)
 		}
-		if !*yes {
-			fmt.Printf("Move %s to the Trash? [y/N] ", count(len(names), "duplicate"))
-			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-			if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
-				fmt.Println("Nothing was changed.")
-				return nil
-			}
+		if !*yes && !confirm(fmt.Sprintf("Move %s to the Trash?", count(len(names), "duplicate"))) {
+			note("Nothing was changed.")
+			return nil
 		}
 		result, err := tidy.TrashDuplicates(dir)
-		fmt.Println(trashed(result))
+		success(trashed(result))
 		return err
 	case "undo":
+		banner(dir)
 		result, err := tidy.Undo(dir)
 		if err != nil && result.Moved == 0 {
 			return err
 		}
-		fmt.Println(undone(result))
+		success(undone(result))
 		return err
 	case "listen":
 		// Typing q and Enter also quits, and so does a Ctrl-C that arrives as
@@ -153,21 +156,43 @@ func run(args []string) error {
 }
 
 func build(ctx context.Context, dir string, client *omni.Client) (*tidy.Plan, error) {
-	plan, err := tidy.Build(ctx, dir, client, func(done, total int, name string) {
-		fmt.Fprintf(os.Stderr, "\r\033[Klooking at %d of %d: %s", done, total, name)
-	})
-	fmt.Fprint(os.Stderr, "\r\033[K")
+	plan, err := tidy.Build(ctx, dir, client, progress)
+	clearStatus()
 	return plan, err
 }
 
-func show(plan *tidy.Plan) {
-	for _, m := range plan.Moves {
-		fmt.Printf("  %-42.42s  →  %s\n", m.From, m.To)
+// places are the folders that can be chosen by voice: a fixed list under the
+// home folder, limited to the ones that exist.
+func places() map[string]string {
+	found := map[string]string{}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return found
 	}
-	for _, left := range plan.Left {
-		fmt.Printf("  %-42.42s  (left alone)\n", left)
+	for _, name := range []string{"Downloads", "Desktop", "Documents"} {
+		if info, err := os.Stat(filepath.Join(home, name)); err == nil && info.IsDir() {
+			found[name] = filepath.Join(home, name)
+		}
 	}
-	fmt.Println()
+	return found
+}
+
+// target decides which folder a request is about. A folder given when the
+// program was started always wins, so saying "clean up my Downloads" at a
+// test folder can never reach the real Downloads. Otherwise it is the folder
+// named in the request, or the one last worked on.
+func target(launch, last, place string, known map[string]string) (dir, trouble string) {
+	switch {
+	case launch != "":
+		return launch, ""
+	case place != "" && known[place] != "":
+		return known[place], ""
+	case place != "":
+		return "", "I can't find a " + place + " folder."
+	case last != "":
+		return last, ""
+	}
+	return "", "Which folder? Say Downloads, Desktop or Documents."
 }
 
 func applied(r tidy.Result) string {
@@ -215,18 +240,20 @@ func undone(r tidy.Result) string {
 // listen is the voice loop. The assistant only acts on words that start with
 // its name, except right after it has asked whether to go ahead. It never
 // listens while it is speaking, which stands in for echo cancellation.
-func listen(ctx context.Context, dir string, client *omni.Client, name string, mute bool, wavs []string, keep string) error {
+func listen(ctx context.Context, launch string, client *omni.Client, name string, mute bool, wavs []string, keep string) error {
 	say := func(text string) {
-		fmt.Println(name+":", text)
+		junoSays(name, text)
 		if mute {
 			return
 		}
+		status(dim.Render("◆ speaking"))
 		audio, err := client.Speak(ctx, text)
 		if err == nil {
 			err = voice.Play(ctx, audio)
 		}
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "juno: (could not speak)", err)
+		clearStatus()
+		if err != nil && ctx.Err() == nil {
+			problem("could not speak: " + err.Error())
 		}
 	}
 	if keep != "" {
@@ -242,42 +269,51 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 			clip, err = os.ReadFile(wavs[0])
 			wavs = wavs[1:]
 		} else {
+			status(good.Render("●") + dim.Render(" listening"))
 			var rec *voice.Clip
 			if rec, err = voice.Record(ctx); err == nil {
 				clip = rec.WAV
 				heard++
-				note := fmt.Sprintf("recorded %.1f s of audio in %.1f s, peak %d of 32767, speech level %.0f", rec.Seconds, rec.Took, rec.Peak, rec.Threshold)
 				if keep != "" {
 					file := filepath.Join(keep, fmt.Sprintf("heard-%02d.wav", heard))
 					if werr := os.WriteFile(file, clip, 0o644); werr != nil {
 						return "", werr
 					}
-					note += ", saved " + file
+					note(fmt.Sprintf("recorded %.1f s of audio in %.1f s, peak %d of 32767, speech level %.0f, saved %s",
+						rec.Seconds, rec.Took, rec.Peak, rec.Threshold, file))
 				}
-				fmt.Println("(" + note + ")")
 			}
 		}
 		if err != nil {
 			return "", err
 		}
+		status(dim.Render("… working out what was said"))
 		text, err := client.Transcribe(ctx, clip)
-		if err == nil {
-			fmt.Println("heard:", text)
-		}
+		clearStatus()
 		return text, err
 	}
 	fromFiles := len(wavs) > 0
+	banner(launch)
 	// Load the model's listening and speaking parts before the first request.
+	status(dim.Render("… waking the model"))
 	if _, err := client.Speak(ctx, "Ready."); err != nil {
+		clearStatus()
 		if ctx.Err() != nil {
 			return nil
 		}
 		return err
 	}
-	fmt.Printf("Listening. Say \"Hey %s, clean up my Downloads\". Ctrl-C, or q and Enter, to quit.\n", name)
+	known := places()
+	example := "clean up my Downloads"
+	if launch != "" && !strings.Contains(strings.ToLower(filepath.Base(launch)), "download") {
+		example = "clean this up"
+	}
+	note(fmt.Sprintf("Say \"Hey %s, %s\".  Ctrl-C, or q and Enter, to quit.", name, example))
+	line("")
 
 	var pending func() string // what a "yes" will do; returns what to say after
-	asked := 0                // times the pending plan's question has been repeated
+	asked := 0                // times the pending question has been repeated
+	last := ""                // folder last worked on, when none was given at start
 	for {
 		if fromFiles && len(wavs) == 0 {
 			return nil
@@ -292,6 +328,7 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 		if pending != nil {
 			do := pending
 			pending = nil
+			youSaid(text)
 			switch voice.Confirmation(text, name) {
 			case voice.Yes:
 				say(do())
@@ -312,23 +349,45 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 		}
 		rest, ok := voice.Addressed(text, name)
 		if !ok {
+			if strings.TrimSpace(text) != "" {
+				note("(not for " + name + ") " + text)
+			}
 			continue
 		}
-		switch voice.Request(rest) {
+		youSaid(text)
+		intent := voice.Request(rest)
+		if intent == voice.None {
+			say("I can tidy a folder, delete the duplicates, or undo the last thing I did. Which would you like?")
+			continue
+		}
+		dir, trouble := target(launch, last, voice.Place(rest), known)
+		if trouble != "" {
+			say(trouble)
+			continue
+		}
+		// A folder picked by voice is always named back before anything
+		// happens to it.
+		in, it := "", ""
+		if launch == "" {
+			last = dir
+			in, it = " in "+filepath.Base(dir), " and tidy "+filepath.Base(dir)
+		}
+		switch intent {
 		case voice.Tidy:
-			say("Let me take a look.")
+			say("Let me take a look" + in + ".")
 			plan, err := build(ctx, dir, client)
 			if err != nil {
 				say("Something went wrong while I was looking. " + err.Error() + ".")
 				continue
 			}
-			show(plan)
+			line("")
+			showPlan(plan)
 			if len(plan.Moves) == 0 {
 				say(plan.Summary())
 				continue
 			}
-			fmt.Println(plan.Summary())
-			say(plan.Spoken() + " Should I go ahead?")
+			stats(plan)
+			say(plan.Spoken() + " Should I go ahead" + it + "?")
 			asked = 0
 			pending = func() string {
 				result, err := tidy.Apply(dir, plan)
@@ -337,7 +396,7 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 				}
 				s := applied(result)
 				if n := plan.Counts[tidy.Duplicates]; n > 0 {
-					s += fmt.Sprintf(" I set %s aside. Say delete the duplicates to move them to the Trash.", count(n, "duplicate"))
+					s += fmt.Sprintf(" I set %s aside. Say delete the duplicates to move %s to the Trash.", count(n, "duplicate"), map[bool]string{true: "it", false: "them"}[n == 1])
 				}
 				return s
 			}
@@ -348,14 +407,14 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 				continue
 			}
 			if len(names) == 0 {
-				say(noDuplicates)
+				say("There are no duplicates set aside" + in + ".")
 				continue
 			}
 			there, them := "are "+count(len(names), "duplicate"), "them"
 			if len(names) == 1 {
 				there, them = "is 1 duplicate", "it"
 			}
-			say("There " + there + ". I will move " + them + " to the Trash, where you can still get " + them + " back. Should I go ahead?")
+			say("There " + there + in + ". I will move " + them + " to the Trash, where you can still get " + them + " back. Should I go ahead?")
 			asked = 0
 			pending = func() string {
 				result, err := tidy.TrashDuplicates(dir)
@@ -371,8 +430,6 @@ func listen(ctx context.Context, dir string, client *omni.Client, name string, m
 				continue
 			}
 			say(undone(result))
-		default:
-			say("I can tidy this folder, delete the duplicates, or undo the last thing I did. Which would you like?")
 		}
 	}
 }
