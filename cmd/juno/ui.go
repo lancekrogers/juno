@@ -67,9 +67,14 @@ func line(text string) {
 	fmt.Println(text)
 }
 
+// home shortens a path for the banner: "~/Downloads" stays whole, and a
+// folder deeper down shows only its last two parts.
 func home(path string) string {
 	if h, err := os.UserHomeDir(); err == nil && strings.HasPrefix(path, h+string(filepath.Separator)) {
-		return "~" + path[len(h):]
+		path = "~" + path[len(h):]
+	}
+	if parts := strings.Split(path, string(filepath.Separator)); len(parts) > 4 {
+		return "…/" + strings.Join(parts[len(parts)-2:], "/")
 	}
 	return path
 }

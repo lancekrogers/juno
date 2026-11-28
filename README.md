@@ -42,7 +42,7 @@ just fixture build     # make test-downloads/, a messy folder of 35 invented fil
 just demo listen       # then say: "Hey Juno, clean up my Downloads"
 ```
 
-No microphone? `just demo replay` plays the same conversation from recorded phrases, and `just demo tidy` does it from the keyboard.
+No microphone? `just demo tidy` does it from the keyboard. `just demo replay` plays the whole conversation from spoken test phrases, which it makes with `samantha` or the macOS `say` command.
 
 Without `just`:
 
@@ -108,7 +108,7 @@ The model does one small thing per file: describe it, then suggest a name. The p
 - **Never overwrites:** a move whose target name exists is skipped and reported.
 - **Never erases:** the only "delete" is a move to the system Trash (`~/.Trash` on macOS, the freedesktop.org Trash on Linux).
 - **Undo log:** every move is written to `.juno-undo.json` inside the folder as it happens, so an interrupted run can still be undone.
-- **Newest first:** one undo takes duplicates back out of the Trash; a second puts the folder back as it was. If you emptied the Trash in between, Juno says which files are gone.
+- **Newest first:** one undo takes duplicates back out of the Trash; a second puts the folder back as it was. If you emptied the Trash in between, Juno names the files that are gone.
 - **Stays in the folder:** paths that would leave the folder are refused.
 
 ## Test folder

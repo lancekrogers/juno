@@ -1,4 +1,4 @@
-# Renders docs/demo.gif and docs/demo.png: the whole conversation on the small
+# Renders docs/demo.gif: the whole conversation on the small
 # test folder, from recorded phrases. Run with `just demo film`.
 Output docs/demo.gif
 Set Shell bash
@@ -15,6 +15,4 @@ Show
 Type "just demo replay"
 Sleep 600ms
 Enter
-Sleep 22s
-Screenshot docs/demo.png
-Sleep 3s
+Sleep 25s

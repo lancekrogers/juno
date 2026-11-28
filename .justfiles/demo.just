@@ -61,7 +61,7 @@ replay dir=folder: (ready dir) clips
 listen-debug dir=folder: (ready dir)
     {{ run }} listen --keep-audio heard "{{ dir }}"
 
-# Re-render docs/demo.gif and docs/demo.png from the small test folder (needs vhs)
+# Re-render docs/demo.gif from the small test folder (needs vhs)
 film: clips
     ./fixture/make_test_downloads.py --small
     go build -o bin/juno ./cmd/juno
