@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 156" role="img" aria-labelledby="title desc">
+<title id="title">juno</title><desc id="desc">A violet diamond with two sound waves, beside a rounded juno wordmark.</desc>
+<rect width="440" height="156" rx="28" fill="#15131f"/>
+<!-- Mark: the diamond from the terminal banner, speaking. -->
+<path d="M70 48l30 30-30 30-30-30z" fill="#a78bfa"/>
+<g fill="none" stroke="#a78bfa" stroke-width="6" stroke-linecap="round">
+<path d="M112 62c8 9 8 23 0 32" opacity=".75"/>
+<path d="M126 50c15 16 15 40 0 56" opacity=".4"/>
+</g>
+<!-- Outlined wordmark: no installed font required. -->
+<g fill="none" stroke="#ece9f7" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+<path d="M190 60v48c0 15-11 19-22 16"/>
+<path d="M220 60v24c0 28 40 28 40 0V60m0 0v44"/>
+<path d="M290 104V60m0 22c0-30 40-30 40 0v22"/>
+<ellipse cx="380" cy="82" rx="21" ry="23"/>
+</g>
+<circle cx="190" cy="40" r="6.5" fill="#34d399"/>
+</svg>

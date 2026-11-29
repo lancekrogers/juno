@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 584" role="img" aria-labelledby="t d">
+<title id="t">Before and after</title><desc id="d">Left: thirteen files with meaningless names. Right: the same files sorted into folders with names that say what they are.</desc>
+<rect width="1000" height="584" rx="18" fill="#15131f"/>
+<rect x="24" y="24" width="336" height="536" rx="12" fill="#1c1a29" stroke="#2b2840"/>
+<rect x="424" y="24" width="552" height="536" rx="12" fill="#1c1a29" stroke="#2b2840"/>
+<text x="48" y="62" font-family='-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif' font-size="14" font-weight="600" fill="#8b8fa3" letter-spacing="1.5">BEFORE</text>
+<text x="448" y="62" font-family='-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif' font-size="14" font-weight="600" fill="#a78bfa" letter-spacing="1.5">AFTER</text>
+<path d="M376 292h30m-10-10l10 10-10 10" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="48" y="98" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">IMG_4382.jpg</text>
+<text x="48" y="131" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">DSC_0193.JPG</text>
+<text x="48" y="164" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">PXL_20261014_183455201.jpg</text>
+<text x="48" y="197" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">Screenshot (41).png</text>
+<text x="48" y="230" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">Screenshot_20261103_142233.png</text>
+<text x="48" y="263" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">scan0003.pdf</text>
+<text x="48" y="296" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">final_FINAL_v3.pdf</text>
+<text x="48" y="329" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">document.pdf</text>
+<text x="48" y="362" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">invoice.pdf</text>
+<text x="48" y="395" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">invoice (1).pdf</text>
+<text x="48" y="428" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">New Recording 7.m4a</text>
+<text x="48" y="461" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">AUD-20261101-WA0003.ogg</text>
+<text x="48" y="494" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">zoom_amd64.deb</text>
+<text x="448" y="98" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" font-weight="700" fill="#a78bfa">Photos/</text>
+<text x="470" y="120" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">fawn pug dog on blanket.jpg</text>
+<text x="470" y="142" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Scenic canal scene with boats and walker.jpg</text>
+<text x="470" y="164" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Golden Gate Bridge photograph.jpg</text>
+<text x="448" y="195" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" font-weight="700" fill="#a78bfa">Screenshots/</text>
+<text x="470" y="217" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">flight confirmation email for QK7T2M.png</text>
+<text x="470" y="239" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Printer is offline dialog box.png</text>
+<text x="448" y="270" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" font-weight="700" fill="#a78bfa">Documents/</text>
+<text x="470" y="292" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Cherry Creek Dental receipt for Maya Okafor.pdf</text>
+<text x="470" y="314" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Maya Okafor Resume.pdf</text>
+<text x="470" y="336" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Monthly electricity bill for Maya Okafor.pdf</text>
+<text x="470" y="358" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Invoice from Brightwater Plumbing for Maya Okafor.pdf</text>
+<text x="448" y="389" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" font-weight="700" fill="#a78bfa">Voice Memos/</text>
+<text x="470" y="411" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Reminder to call dentist and move cleaning.m4a</text>
+<text x="470" y="433" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#ece9f7">Pick Theo up from soccer practice.ogg</text>
+<text x="448" y="464" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" font-weight="700" fill="#a78bfa">Installers/</text>
+<text x="470" y="486" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">zoom_amd64.deb</text>
+<text x="448" y="517" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" font-weight="700" fill="#a78bfa">Duplicates/</text>
+<text x="470" y="539" font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace' font-size="14" fill="#8b8fa3">invoice (1).pdf</text>
+</svg>
