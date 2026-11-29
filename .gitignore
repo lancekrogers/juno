@@ -2,5 +2,6 @@
 /juno
 /bin/
 /coverage.out
+/coverage/
 /heard/
 /clips/

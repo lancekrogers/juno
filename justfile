@@ -4,9 +4,8 @@
 set dotenv-load := false
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
-binary := "juno" + if os() == "windows" { ".exe" } else { "" }
-bin_dir := "bin"
 folder := "test-downloads"
+BUILDTOOL := "go run ./internal/buildutil"
 
 # Modules
 [doc('Testing (unit, vet, coverage)')]
@@ -24,9 +23,9 @@ default:
     @echo ""
     @just --list --unsorted
 
-# Vet and build bin/juno
-build: vet
-    go build -o {{ bin_dir }}/{{ binary }} ./cmd/juno
+# Vet and build bin/juno (with dashboard)
+build:
+    @{{ BUILDTOOL }} build
 
 # Format code
 fmt:
@@ -40,6 +39,6 @@ vet:
 install:
     go install ./cmd/juno
 
-# Remove build artifacts
+# Remove build artifacts (with dashboard)
 clean:
-    {{ if os() == "windows" { "if (Test-Path bin) { Remove-Item -Recurse -Force bin }" } else { "rm -rf bin coverage.out" } }}
+    @{{ BUILDTOOL }} clean
