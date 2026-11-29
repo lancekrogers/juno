@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/runs-100%25%20locally-a78bfa?style=flat" alt="Runs 100% locally">
   <img src="https://img.shields.io/badge/model-lfm3--omni-a78bfa?style=flat" alt="Model: lfm3-omni">
   <img src="https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat" alt="Go 1.27 or newer">
-  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-34d399?style=flat" alt="macOS and Linux">
+  <img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-34d399?style=flat" alt="macOS, Linux and Windows">
 </p>
 <p align="center">
   <a href="#get-started">Get started</a> ·
@@ -59,6 +59,7 @@ just build
 
 - **Linux:** the microphone and speaker use `arecord` and `aplay` (ALSA or PipeWire).
 - **macOS:** building needs the Xcode command line tools, and your terminal needs microphone permission. The speaker uses the built-in `afplay`.
+- **Windows:** building needs a C compiler. With [Scoop](https://scoop.sh): `scoop install go mingw uv ffmpeg poppler just`. Run the commands in PowerShell or Windows Terminal; the binary is `bin\juno.exe`. "Trash" below means the Recycle Bin.
 - **Without just:** `go build -o bin/juno ./cmd/juno`, then `./bin/juno listen test-downloads`.
 
 </details>
@@ -125,7 +126,7 @@ Unfinished downloads and existing subfolders are left alone. Juno does not liste
 ## Safety
 
 - **Never overwrites:** a move whose target name exists is skipped and reported.
-- **Never erases:** the only "delete" is a move to the system Trash (`~/.Trash` on macOS, the freedesktop.org Trash on Linux).
+- **Never erases:** the only "delete" is a move to the system Trash (`~/.Trash` on macOS, the freedesktop.org Trash on Linux, the Recycle Bin on Windows, where Explorer lists the file and can restore it too).
 - **Undo log:** every move is written to `.juno-undo.json` inside the folder as it happens, so an interrupted run can still be undone.
 - **Newest first:** one undo takes duplicates back out of the Trash; a second puts the folder back as it was. If you emptied the Trash in between, Juno names the files that are gone.
 - **Stays in the folder:** paths that would leave the folder are refused.
@@ -136,18 +137,19 @@ Unfinished downloads and existing subfolders are left alone. Juno does not liste
 just build              # vet and build bin/juno
 just test all           # vet and unit tests; no model or microphone needed
 just fixture small      # a 14-file test folder for a short demo
-just demo replay        # the whole conversation from spoken test phrases, no microphone
+just demo replay        # the whole conversation from spoken test phrases, no microphone (macOS, Linux)
 just demo listen-debug  # voice mode that saves what it hears to heard/
-just demo film          # re-render docs/demo.gif (needs vhs)
+just demo film          # re-render docs/demo.gif (needs vhs; macOS, Linux)
 ```
 
-Run `just` to list every recipe. The test folder is built by `fixture/make_test_downloads.py` from invented content, so it is safe to share; it needs `uv` and `ffmpeg`. Its voice memos, and the phrases for `just demo replay`, are spoken with `samantha` if installed or the built-in `say` on macOS.
+Run `just` to list every recipe. The test folder is built by `fixture/make_test_downloads.py` from invented content, so it is safe to share; it needs `uv` and `ffmpeg`. Its voice memos, and the phrases for `just demo replay`, are spoken with `samantha` if installed, or the built-in voice on macOS and Windows.
 
 ## Limits
 
 - **Tested on generated files.** Real folders have messier screenshots and noisier recordings than the test folder.
-- **Speed:** about 20 seconds to look at 35 files on a desktop GPU, plus about 9 seconds to speak the plan.
-- **Voice on Linux** has been run on recorded phrases, not yet with a person at a microphone. Voice on macOS has been used live.
+- **Speed:** about 20 seconds to look at 35 files on a desktop GPU, plus about 9 seconds to speak the plan. A laptop with a 4 GB GPU took about 55 seconds.
+- **Voice on Linux and Windows** has been run on recorded phrases, not yet with a person at a microphone. Voice on macOS has been used live.
+- **Windows speech starts about a second late,** because each reply is played through a freshly started PowerShell.
 - **Model builds differ.** The Linux and Apple silicon builds of `lfm3-omni` name some files differently.
 - **Context size:** Juno uses the model at Ollama's default context size. If another program uses `lfm3-omni` at a different size, the two will keep reloading it on each other.
 - **One level deep:** only files directly in the folder are looked at, in one pass. Very large folders have not been tried.

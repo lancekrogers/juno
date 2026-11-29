@@ -252,8 +252,13 @@ func CleanName(name string) string {
 	if len(name) > 80 {
 		name = strings.TrimSpace(name[:80])
 	}
+	if reserved.MatchString(name) { // device names Windows will not accept as a file name
+		return ""
+	}
 	return name
 }
+
+var reserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[0-9]|lpt[0-9])$`)
 
 // medium are words that say what kind of file something is, not what is in it.
 var medium = set("a", "an", "the", "of", "voice", "audio", "sound", "recording", "recorded", "memo", "message", "clip", "file",

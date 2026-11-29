@@ -143,7 +143,7 @@ func wav(pcm []byte) []byte {
 func Play(ctx context.Context, wavData []byte) error {
 	cmd := exec.CommandContext(ctx, "aplay", "-q", "-")
 	cmd.Stdin = bytes.NewReader(wavData)
-	if runtime.GOOS == "darwin" { // afplay only plays files
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" { // these players only play files
 		f, err := os.CreateTemp("", "juno-*.wav")
 		if err != nil {
 			return err
@@ -157,6 +157,12 @@ func Play(ctx context.Context, wavData []byte) error {
 			return err
 		}
 		cmd = exec.CommandContext(ctx, "afplay", f.Name())
+		if runtime.GOOS == "windows" {
+			// The path travels in the environment so that no quoting is needed.
+			cmd = exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command",
+				"(New-Object System.Media.SoundPlayer $env:JUNO_WAV).PlaySync()")
+			cmd.Env = append(os.Environ(), "JUNO_WAV="+f.Name())
+		}
 	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("could not play audio (%s): %s %w", filepath.Base(cmd.Path), strings.TrimSpace(string(out)), err)

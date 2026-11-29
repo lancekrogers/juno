@@ -1,15 +1,21 @@
 package tidy
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
+	"time"
 )
 
 // trashHome points the system Trash at a temporary place on every platform.
 func trashHome(t *testing.T) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the Recycle Bin cannot be pointed at a temporary place; see TestRecycleOnWindows")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
@@ -100,5 +106,41 @@ func TestUndoAfterTheTrashWasEmptied(t *testing.T) {
 	// The lost file must not block later undos.
 	if _, err := os.Stat(filepath.Join(dir, JournalName)); !os.IsNotExist(err) {
 		t.Errorf("undo log should be gone, got %v", err)
+	}
+}
+
+func TestRecycleInfo(t *testing.T) {
+	utf16le := func(s string) []byte {
+		var b []byte
+		for _, r := range s {
+			b = append(b, byte(r), byte(r>>8))
+		}
+		return b
+	}
+	path := `C:\Users\maya\Downloads\Duplicates\invoice (1).pdf`
+	header := func(version byte) []byte {
+		h := make([]byte, 24)
+		h[0] = version
+		return h
+	}
+	// Windows 10 and later: a character count that includes the final zero.
+	v2 := append(header(2), byte(len(path)+1), 0, 0, 0)
+	v2 = append(append(v2, utf16le(path)...), 0, 0)
+	// Vista to 8.1: a fixed 520-byte field.
+	v1 := append(header(1), append(utf16le(path), make([]byte, 520-2*len(path))...)...)
+	made := recycleRecord(path, 1234, time.Unix(1795564800, 0))
+	if string(made[:8]) != "\x02\x00\x00\x00\x00\x00\x00\x00" || binary.LittleEndian.Uint64(made[8:]) != 1234 ||
+		binary.LittleEndian.Uint64(made[16:]) != 134400384000000000 {
+		t.Errorf("recycleRecord header is wrong: % x", made[:28])
+	}
+	for name, data := range map[string][]byte{"version 2": v2, "version 1": v1, "made here": made} {
+		if got, ok := recycleInfo(data); !ok || got != path {
+			t.Errorf("%s: recycleInfo = %q, %v; want %q", name, got, ok, path)
+		}
+	}
+	for name, data := range map[string][]byte{"empty": nil, "unknown version": header(9), "truncated": v2[:40]} {
+		if got, ok := recycleInfo(append(data, make([]byte, 0)...)); ok && name != "truncated" {
+			t.Errorf("%s: recycleInfo accepted bad data: %q", name, got)
+		}
 	}
 }

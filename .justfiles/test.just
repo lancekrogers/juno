@@ -1,4 +1,5 @@
 set working-directory := '..'
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 # Show available test recipes
 [private]

@@ -1,4 +1,5 @@
 set working-directory := '..'
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 run := "go run ./cmd/juno"
 folder := "test-downloads"
@@ -11,7 +12,7 @@ folder := "test-downloads"
 # Build the test folder if it is not there yet
 [private]
 ready dir:
-    @[ -d "{{ dir }}" ] || { [ "{{ dir }}" = "{{ folder }}" ] && ./fixture/make_test_downloads.py; }
+    @{{ if dir == folder { "uv run --script fixture/make_test_downloads.py --if-missing" } else { "echo using " + dir } }}
 
 # Show the plan for the test folder, ask, then apply it
 tidy dir=folder: (ready dir)
@@ -35,6 +36,7 @@ listen-mute dir=folder: (ready dir)
 
 # Spoken test phrases for `replay`, made with samantha or the macOS voice
 [private]
+[unix]
 clips:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -54,6 +56,7 @@ clips:
     rm -f clips/line.txt clips/raw.wav clips/raw.aiff
 
 # The whole conversation with no microphone: recorded phrases in, replies printed
+[unix]
 replay dir=folder: (ready dir) clips
     @{{ run }} listen --mute --wav clips/1.wav --wav clips/2.wav --wav clips/3.wav --wav clips/4.wav --wav clips/5.wav --wav clips/6.wav "{{ dir }}"
 
@@ -62,8 +65,9 @@ listen-debug dir=folder: (ready dir)
     {{ run }} listen --keep-audio heard "{{ dir }}"
 
 # Re-render docs/demo.gif from the small test folder (needs vhs)
+[unix]
 film: clips
-    ./fixture/make_test_downloads.py --small
-    go build -o bin/juno ./cmd/juno
+    uv run --script fixture/make_test_downloads.py --small
+    just build
     vhs docs/demo.tape
-    ./fixture/make_test_downloads.py --small
+    uv run --script fixture/make_test_downloads.py --small

@@ -119,7 +119,7 @@ func run(args []string) error {
 		for _, n := range names {
 			note("  " + n)
 		}
-		if !*yes && !confirm(fmt.Sprintf("Move %s to the Trash?", count(len(names), "duplicate"))) {
+		if !*yes && !confirm(fmt.Sprintf("Move %s to the %s?", count(len(names), "duplicate"), tidy.TrashName)) {
 			note("Nothing was changed.")
 			return nil
 		}
@@ -213,7 +213,7 @@ func count(n int, thing string) string {
 }
 
 func trashed(r tidy.Result) string {
-	s := fmt.Sprintf("I moved %s to the Trash.", count(r.Moved, "duplicate"))
+	s := fmt.Sprintf("I moved %s to the %s.", count(r.Moved, "duplicate"), tidy.TrashName)
 	if len(r.Skipped) > 0 {
 		s += fmt.Sprintf(" I could not move %d: %s.", len(r.Skipped), strings.Join(r.Skipped, "; "))
 	}
@@ -229,7 +229,7 @@ func trashed(r tidy.Result) string {
 func undone(r tidy.Result) string {
 	s := fmt.Sprintf("I put %s back where they were.", count(r.Moved, "file"))
 	if r.FromTrash {
-		s = fmt.Sprintf("I took %s back out of the Trash.", count(r.Moved, "file"))
+		s = fmt.Sprintf("I took %s back out of the %s.", count(r.Moved, "file"), tidy.TrashName)
 	}
 	if len(r.Skipped) > 0 {
 		s += fmt.Sprintf(" I could not put back %d: %s.", len(r.Skipped), strings.Join(r.Skipped, "; "))
@@ -396,7 +396,7 @@ func listen(ctx context.Context, launch string, client *omni.Client, name string
 				}
 				s := applied(result)
 				if n := plan.Counts[tidy.Duplicates]; n > 0 {
-					s += fmt.Sprintf(" I set %s aside. Say delete the duplicates to move %s to the Trash.", count(n, "duplicate"), map[bool]string{true: "it", false: "them"}[n == 1])
+					s += fmt.Sprintf(" I set %s aside. Say delete the duplicates to move %s to the %s.", count(n, "duplicate"), map[bool]string{true: "it", false: "them"}[n == 1], tidy.TrashName)
 				}
 				return s
 			}
@@ -414,7 +414,7 @@ func listen(ctx context.Context, launch string, client *omni.Client, name string
 			if len(names) == 1 {
 				there, them = "is 1 duplicate", "it"
 			}
-			say("There " + there + in + ". I will move " + them + " to the Trash, where you can still get " + them + " back. Should I go ahead?")
+			say("There " + there + in + ". I will move " + them + " to the " + tidy.TrashName + ", where you can still get " + them + " back. Should I go ahead?")
 			asked = 0
 			pending = func() string {
 				result, err := tidy.TrashDuplicates(dir)

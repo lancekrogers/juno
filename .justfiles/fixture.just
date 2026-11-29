@@ -1,4 +1,5 @@
 set working-directory := '..'
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 # Show available fixture recipes
 [private]
@@ -7,12 +8,12 @@ set working-directory := '..'
 
 # Build or reset test-downloads/ (35 invented files with bad names)
 build:
-    ./fixture/make_test_downloads.py
+    uv run --script fixture/make_test_downloads.py
 
 # A 14-file version for a short demo
 small:
-    ./fixture/make_test_downloads.py --small
+    uv run --script fixture/make_test_downloads.py --small
 
 # The same without voice memos (no samantha needed)
 no-audio:
-    ./fixture/make_test_downloads.py --no-audio
+    uv run --script fixture/make_test_downloads.py --no-audio
