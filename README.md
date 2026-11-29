@@ -10,6 +10,7 @@
 </p>
 <p align="center">
   <a href="#get-started">Get started</a> ·
+  <a href="#from-your-file-manager">File manager</a> ·
   <a href="#what-you-can-say">What you can say</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#safety">Safety</a> ·
@@ -63,6 +64,31 @@ just build
 - **Without just:** `go build -o bin/juno ./cmd/juno`, then `./bin/juno listen test-downloads`.
 
 </details>
+
+## From your file manager
+
+No terminal needed after setup: right-click a folder, choose **Tidy with Juno**, and the plan opens as a page in your browser with **Tidy**, **Undo** and **Close** buttons.
+
+<p align="center">
+  <img src="docs/page.png" width="760" alt="The plan page: the folder name, counts of files, renames and folders, then each file with a thumbnail, its old name and its new name, grouped by Photos, Screenshots and Documents, and a Tidy this folder button.">
+</p>
+
+```sh
+just install       # puts juno in your Go bin folder
+juno integrate     # adds "Tidy with Juno" to the right-click menu for folders
+```
+
+`juno integrate --remove` takes the entry out again. It only writes to your own settings and needs no administrator rights.
+
+| System | Where the entry goes | Notes |
+|---|---|---|
+| Linux | Dolphin (KDE) | Other file managers are not set up. |
+| macOS | Finder, under Quick Actions | May need switching on once in System Settings > General > Login Items & Extensions > Finder. |
+| Windows | Explorer | On Windows 11 it is under "Show more options". |
+
+`juno open <folder>` opens the same page without the menu entry.
+
+The page is served by Juno on your own machine and nothing leaves it. Only the page Juno opened can press its buttons: each launch has its own secret, other web pages are refused, and the page never sends a file path.
 
 ## What you can say
 
@@ -153,4 +179,6 @@ Run `just` to list every recipe. The test folder is built by `fixture/make_test_
 - **Model builds differ.** The Linux and Apple silicon builds of `lfm3-omni` name some files differently.
 - **Context size:** Juno uses the model at Ollama's default context size. If another program uses `lfm3-omni` at a different size, the two will keep reloading it on each other.
 - **One level deep:** only files directly in the folder are looked at, in one pass. Very large folders have not been tried.
+- **The right-click entry has not been clicked on any system yet.** The page behind it has been run end to end on Linux and macOS; the entries themselves were only written and checked as files, and the Windows one is untested.
+- **The page has buttons only.** Voice is still the terminal's `juno listen`.
 - **A few names are still awkward,** such as a zip named after the files inside it.

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juno</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f6fb; --card: #ffffff; --line: #e6e3f0; --text: #1c1a29; --muted: #6b6880;
+    --accent: #6d28d9; --accent-soft: #ede9fe; --good: #047857; --warn: #b45309; --warn-soft: #fef3c7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15131f; --card: #1c1a29; --line: #2b2840; --text: #ece9f7; --muted: #8b8fa3;
+      --accent: #a78bfa; --accent-soft: #2a2444; --good: #34d399; --warn: #fbbf24; --warn-soft: #3a2f12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 20px 120px; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .brand { color: var(--accent); font-weight: 700; letter-spacing: .2px; }
+  h1 { font-size: 26px; margin: 0; font-weight: 650; }
+  .path { color: var(--muted); font-size: 13px; margin: 0 0 22px; word-break: break-all; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
+  .note { color: var(--muted); }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chip { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; }
+  .chip.plain { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--accent); margin: 0 0 10px; display: flex; gap: 8px; align-items: baseline; }
+  h2 span { color: var(--muted); font-weight: 500; letter-spacing: 0; }
+  .row { display: grid; grid-template-columns: 44px minmax(0, 2fr) 22px minmax(0, 3fr); gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--accent-soft); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; overflow: hidden; }
+  .from { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .arrow { color: var(--muted); text-align: center; }
+  .to { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .to.same { font-weight: 400; color: var(--muted); }
+  progress { width: 100%; height: 10px; accent-color: var(--accent); }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 14px 20px; }
+  .bar div { max-width: 920px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bar .say { flex: 1; min-width: 180px; color: var(--muted); }
+  button { font: inherit; font-weight: 600; border-radius: 10px; padding: 9px 18px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+  button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.main { color: #15131f; } }
+  button:disabled { opacity: .5; cursor: default; }
+  .problem { background: var(--warn-soft); border-color: var(--warn); }
+  .problem strong { color: var(--warn); }
+  .done { color: var(--good); font-weight: 600; }
+  ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><span class="brand">◆ juno</span><h1 id="folder">…</h1></header>
+  <p class="path" id="path"></p>
+
+  <section class="card" id="looking" hidden>
+    <p id="lookingText">Looking at your files…</p>
+    <progress id="progress" max="1" value="0"></progress>
+    <p class="note" id="current"></p>
+  </section>
+
+  <section class="card problem" id="problem" hidden>
+    <strong>Something is in the way</strong>
+    <p id="trouble"></p>
+    <p class="note" id="hint"></p>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <p class="done" id="message"></p>
+    <ul id="skipped"></ul>
+  </section>
+
+  <div id="plan" hidden>
+    <div class="stats" id="stats"></div>
+    <div id="groups"></div>
+  </div>
+</main>
+
+<div class="bar"><div>
+  <span class="say" id="say"></span>
+  <button id="close">Close</button>
+  <button id="again" hidden>Look again</button>
+  <button id="trash" hidden></button>
+  <button id="undo" hidden>Undo</button>
+  <button id="apply" class="main" hidden>Tidy this folder</button>
+</div></div>
+
+<script>
+// The secret arrives in the address once, is kept for this tab only, and is
+// then taken out of the address bar and history.
+const token = new URLSearchParams(location.search).get("t") || sessionStorage.getItem("juno") || "";
+sessionStorage.setItem("juno", token);
+const $ = id => document.getElementById(id);
+let drawn = "", busy = false, gone = false;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function count(n, thing) { return n === 1 ? "1 " + thing : n + " " + thing + "s"; }
+
+function hint(trouble) {
+  const t = trouble.toLowerCase();
+  if (t.includes("did not respond") || t.includes("connection refused")) return "Juno uses a model that runs on this computer through Ollama. Start Ollama, then press Look again.";
+  if (t.includes("not installed") || t.includes("not found")) return "Install it, then press Look again.";
+  return "";
+}
+
+function drawPlan(s) {
+  const key = JSON.stringify([s.groups, s.left, s.applied]);
+  if (key === drawn) return;
+  drawn = key;
+  const stats = $("stats"); stats.replaceChildren();
+  for (const [text, plain] of [[count(s.files, "file"), false], [s.renamed + " renamed", false], [count(s.folders, "folder"), false],
+      ...(s.left && s.left.length ? [[s.left.length + " left alone", true]] : []), ["nothing deleted", true]])
+    stats.append(el("span", plain ? "chip plain" : "chip", text));
+  const groups = $("groups"); groups.replaceChildren();
+  for (const g of s.groups || []) {
+    const card = el("section", "card");
+    const h = el("h2", "", g.folder); h.append(el("span", "", String(g.files.length))); card.append(h);
+    for (const f of g.files) {
+      const row = el("div", "row");
+      let thumb;
+      if (f.picture) {
+        thumb = el("img", "thumb"); thumb.alt = "";
+        thumb.src = "/thumb/" + f.n + (s.applied ? "?a=1" : "");
+      } else thumb = el("div", "thumb", f.kind || "file");
+      const to = el("div", f.renamed ? "to" : "to same", f.note ? f.note : (f.renamed ? f.to : "same name"));
+      to.title = f.to;
+      const from = el("div", "from", f.from); from.title = f.from;
+      row.append(thumb, from, el("div", "arrow", f.note ? "=" : "→"), to);
+      card.append(row);
+    }
+    groups.append(card);
+  }
+  if (s.left && s.left.length) {
+    const card = el("section", "card");
+    const h = el("h2", "", "Left alone"); h.append(el("span", "", String(s.left.length))); card.append(h);
+    for (const name of s.left) card.append(el("div", "from", name));
+    groups.append(card);
+  }
+}
+
+function draw(s) {
+  document.title = "Juno · " + s.folder;
+  $("folder").textContent = s.folder; $("path").textContent = s.path;
+  $("looking").hidden = s.stage !== "looking";
+  if (s.stage === "looking") {
+    $("progress").max = s.total || 1; $("progress").value = s.done || 0;
+    $("lookingText").textContent = s.total ? "Looking at " + count(s.total, "file") + "…" : "Getting ready…";
+    $("current").textContent = s.current || "";
+  }
+  $("problem").hidden = s.stage !== "problem";
+  if (s.stage === "problem") { $("trouble").textContent = s.trouble; $("hint").textContent = hint(s.trouble || ""); }
+  const showResult = s.stage === "done" || (s.stage !== "problem" && s.skipped && s.skipped.length);
+  $("result").hidden = !showResult;
+  $("message").textContent = s.message || "";
+  const skipped = $("skipped"); skipped.replaceChildren();
+  for (const line of s.skipped || []) skipped.append(el("li", "", "Skipped: " + line));
+  skipped.hidden = !(s.skipped && s.skipped.length);
+  const hasPlan = !!(s.groups && s.groups.length) || !!(s.left && s.left.length);
+  $("plan").hidden = !hasPlan || s.stage === "looking";
+  if (hasPlan) drawPlan(s);
+  const nothing = s.stage === "ready" && !(s.groups && s.groups.length);
+  $("apply").hidden = s.stage !== "ready" || nothing;
+  $("undo").hidden = !s.canUndo || s.stage === "looking";
+  $("trash").hidden = !s.duplicates || s.stage === "looking" || s.stage === "ready";
+  $("trash").textContent = "Move " + count(s.duplicates, "duplicate") + " to the " + s.trashName;
+  $("again").hidden = !(s.stage === "problem" || (s.stage === "done" && !s.canUndo) || nothing);
+  $("say").textContent = s.stage === "ready" ? (nothing ? "There is nothing here to tidy." : "Nothing moves until you press Tidy. You can undo it afterwards.")
+    : s.stage === "done" && s.canUndo ? "Undo puts everything back." : "";
+  for (const b of document.querySelectorAll("button")) b.disabled = busy;
+}
+
+async function refresh() {
+  if (gone) return;
+  try {
+    const r = await fetch("/api/state", { headers: { "X-Juno-Token": token }, cache: "no-store" });
+    if (!r.ok) throw new Error(await r.text());
+    const s = await r.json();
+    draw(s);
+    setTimeout(refresh, s.stage === "looking" ? 400 : 2500);
+  } catch (e) {
+    gone = true;
+    document.querySelector("main").replaceChildren(el("section", "card", "Juno has stopped. You can close this tab. To start again, right-click the folder and choose Tidy with Juno."));
+    document.querySelector(".bar").hidden = true;
+  }
+}
+
+async function press(action) {
+  busy = true; for (const b of document.querySelectorAll("button")) b.disabled = true;
+  try { await fetch("/api/" + action, { method: "POST", headers: { "X-Juno-Token": token } }); } catch (e) {}
+  busy = false;
+  if (action === "close") { gone = true; document.querySelector("main").replaceChildren(el("section", "card", "Closed. You can close this tab.")); document.querySelector(".bar").hidden = true; return; }
+  refresh();
+}
+for (const id of ["apply", "undo", "trash", "close"]) $(id).addEventListener("click", () => press(id));
+$("again").addEventListener("click", () => press("look"));
+history.replaceState(null, "", "/");   // keep the secret out of the address bar and history
+const first = /*STATE*/null;
+if (first) { draw(first); setTimeout(refresh, first.stage === "looking" ? 400 : 2500); } else refresh();
+</script>
+</body>
+</html>
