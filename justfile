@@ -2,8 +2,9 @@
 # juno — tidy a messy folder by talking to it, with a small local multimodal model (Go)
 
 set dotenv-load := false
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
-binary := "juno"
+binary := "juno" + if os() == "windows" { ".exe" } else { "" }
 bin_dir := "bin"
 folder := "test-downloads"
 
@@ -41,4 +42,4 @@ install:
 
 # Remove build artifacts
 clean:
-    rm -rf {{ bin_dir }} coverage.out
+    {{ if os() == "windows" { "if (Test-Path bin) { Remove-Item -Recurse -Force bin }" } else { "rm -rf bin coverage.out" } }}

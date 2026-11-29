@@ -109,7 +109,7 @@ func TestBuildApplyUndoRoundTrip(t *testing.T) {
 		"zoom_amd64.deb":  "Installers/zoom_amd64.deb",
 	}
 	for from, to := range want {
-		if got[from] != to {
+		if filepath.ToSlash(got[from]) != to {
 			t.Errorf("%s → %q, want %q", from, got[from], to)
 		}
 	}
@@ -162,7 +162,7 @@ func TestGenericNamesAreRejected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Moves[0].To != "Documents/a.txt" || plan.Renamed != 0 {
+	if filepath.ToSlash(plan.Moves[0].To) != "Documents/a.txt" || plan.Renamed != 0 {
 		t.Errorf("generic name used: %+v renamed=%d", plan.Moves[0], plan.Renamed)
 	}
 }
@@ -210,10 +210,10 @@ func TestLongNameIsRetriedThenTruncated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Moves[0].To != "Documents/Short Name.txt" {
+	if filepath.ToSlash(plan.Moves[0].To) != "Documents/Short Name.txt" {
 		t.Errorf("retry not used: %q", plan.Moves[0].To)
 	}
-	if plan.Moves[1].To != "Documents/one two three four five.txt" {
+	if filepath.ToSlash(plan.Moves[1].To) != "Documents/one two three four five.txt" {
 		t.Errorf("not truncated: %q", plan.Moves[1].To)
 	}
 }

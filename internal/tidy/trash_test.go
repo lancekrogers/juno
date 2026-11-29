@@ -1,15 +1,21 @@
 package tidy
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
+	"time"
 )
 
 // trashHome points the system Trash at a temporary place on every platform.
 func trashHome(t *testing.T) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the Recycle Bin cannot be pointed at a temporary place; see TestRecycleOnWindows")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
@@ -122,7 +128,12 @@ func TestRecycleInfo(t *testing.T) {
 	v2 = append(append(v2, utf16le(path)...), 0, 0)
 	// Vista to 8.1: a fixed 520-byte field.
 	v1 := append(header(1), append(utf16le(path), make([]byte, 520-2*len(path))...)...)
-	for name, data := range map[string][]byte{"version 2": v2, "version 1": v1} {
+	made := recycleRecord(path, 1234, time.Unix(1795564800, 0))
+	if string(made[:8]) != "\x02\x00\x00\x00\x00\x00\x00\x00" || binary.LittleEndian.Uint64(made[8:]) != 1234 ||
+		binary.LittleEndian.Uint64(made[16:]) != 134400384000000000 {
+		t.Errorf("recycleRecord header is wrong: % x", made[:28])
+	}
+	for name, data := range map[string][]byte{"version 2": v2, "version 1": v1, "made here": made} {
 		if got, ok := recycleInfo(data); !ok || got != path {
 			t.Errorf("%s: recycleInfo = %q, %v; want %q", name, got, ok, path)
 		}

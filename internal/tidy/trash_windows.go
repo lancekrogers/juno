@@ -1,62 +1,71 @@
 package tidy
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
-// recycle sends one file to the Recycle Bin and finds where Windows put it,
-// so that Undo can move it straight back. The Recycle Bin keeps the file as
-// "$Rxxxxxx.ext" beside an "$Ixxxxxx.ext" record of where it came from; those
-// two paths are what gets written to the undo log.
+// recycle moves one file into the Recycle Bin by hand: the file becomes
+// "$Rxxxxxx.ext" in the user's bin on the same drive, beside an "$Ixxxxxx.ext"
+// record of where it came from. That is the layout Explorer reads, so the
+// file shows up there and can be restored from there too.
+//
+// The usual shell call is not used because it can erase instead of recycle
+// (it did so when run from a remote session, and it does on drives without a
+// bin). Here the only thing that happens to the file is a rename, so it is
+// either in the bin or still where it was.
 func recycle(from string) (Trashed, error) {
-	bin := filepath.Join(filepath.VolumeName(from)+`\`, "$Recycle.Bin")
-	// On a drive with no Recycle Bin (most network and some removable
-	// drives) Windows would erase the file instead. Refuse rather than do that.
-	if _, err := os.Stat(bin); err != nil {
-		return Trashed{}, errors.New("this drive has no Recycle Bin, so the file would be erased")
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return Trashed{}, err
 	}
-	started := time.Now().Add(-2 * time.Second)
-	// The path travels in the environment so that no quoting is needed.
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command",
-		"Add-Type -AssemblyName Microsoft.VisualBasic; "+
-			"[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($env:JUNO_FILE, 'OnlyErrorDialogs', 'SendToRecycleBin')")
-	cmd.Env = append(os.Environ(), "JUNO_FILE="+from)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return Trashed{}, fmt.Errorf("could not be moved to the Recycle Bin: %s", strings.TrimSpace(string(out)))
+	bin := filepath.Join(filepath.VolumeName(from)+`\`, "$Recycle.Bin", user.User.Sid.String())
+	if st, err := os.Stat(bin); err != nil || !st.IsDir() {
+		return Trashed{}, errors.New("this drive has no Recycle Bin for you")
 	}
-	if _, err := os.Lstat(from); err == nil {
-		return Trashed{}, errors.New("could not be moved to the Recycle Bin")
+	st, err := os.Lstat(from)
+	if err != nil {
+		return Trashed{}, err
 	}
-	// Other users' bins are unreadable and are skipped by the glob.
-	records, _ := filepath.Glob(filepath.Join(bin, "*", "$I*"))
-	var found Trashed
-	var newest time.Time
-	for _, record := range records {
-		st, err := os.Stat(record)
-		if err != nil || st.ModTime().Before(started) || !st.ModTime().After(newest) {
+	const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	for try := 0; try < 20; try++ {
+		id := make([]byte, 6)
+		if _, err := rand.Read(id); err != nil {
+			return Trashed{}, err
+		}
+		for i := range id {
+			id[i] = letters[int(id[i])%len(letters)]
+		}
+		name := string(id) + filepath.Ext(from)
+		t := Trashed{To: filepath.Join(bin, "$R"+name), Info: filepath.Join(bin, "$I"+name)}
+		if _, err := os.Lstat(t.To); err == nil {
 			continue
 		}
-		data, err := os.ReadFile(record)
+		// The record is created first and exclusively, which claims the name.
+		f, err := os.OpenFile(t.Info, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		} else if err != nil {
+			return Trashed{}, err
+		}
+		_, err = f.Write(recycleRecord(from, st.Size(), time.Now()))
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err == nil {
+			err = os.Rename(from, t.To)
+		}
 		if err != nil {
-			continue
+			os.Remove(t.Info)
+			return Trashed{}, fmt.Errorf("could not be moved to the Recycle Bin: %w", err)
 		}
-		if origin, ok := recycleInfo(data); ok && strings.EqualFold(origin, from) {
-			kept := filepath.Join(filepath.Dir(record), "$R"+filepath.Base(record)[2:])
-			if _, err := os.Lstat(kept); err == nil {
-				found, newest = Trashed{To: kept, Info: record}, st.ModTime()
-			}
-		}
+		return t, nil
 	}
-	if found.To == "" {
-		// The file is in the Recycle Bin and can be restored by hand, but
-		// Juno cannot undo this one.
-		return Trashed{}, errors.New("is in the Recycle Bin, but I lost track of it there and cannot undo it")
-	}
-	return found, nil
+	return Trashed{}, errors.New("no free name in the Recycle Bin")
 }

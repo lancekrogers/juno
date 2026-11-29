@@ -26,9 +26,18 @@ MANIFEST = []  # {file, kind, about, keywords}
 
 
 def font(size, bold=False):
-    name = "DejaVu Sans:bold" if bold else "DejaVu Sans"
-    path = subprocess.run(["fc-match", "-f", "%{file}", name], capture_output=True, text=True).stdout
-    return ImageFont.truetype(path, size)
+    """A plain sans-serif font: fontconfig's pick where there is one, else a system font."""
+    candidates = []
+    if shutil.which("fc-match"):
+        name = "DejaVu Sans:bold" if bold else "DejaVu Sans"
+        candidates.append(subprocess.run(["fc-match", "-f", "%{file}", name], capture_output=True, text=True).stdout)
+    windows = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    candidates += [windows / ("segoeuib.ttf" if bold else "segoeui.ttf"), windows / ("arialbd.ttf" if bold else "arial.ttf"),
+                   "/System/Library/Fonts/Supplemental/Arial Bold.ttf" if bold else "/System/Library/Fonts/Supplemental/Arial.ttf"]
+    for path in candidates:
+        if path and Path(path).is_file():
+            return ImageFont.truetype(str(path), size)
+    return ImageFont.load_default(size)
 
 
 def note(file, kind, about, keywords):
@@ -300,8 +309,11 @@ def main():
     ap.add_argument("--out", type=Path, default=HERE.parent / "test-downloads")
     ap.add_argument("--no-audio", action="store_true")
     ap.add_argument("--small", action="store_true", help="only 14 of the files, for a short demo")
+    ap.add_argument("--if-missing", action="store_true", help="do nothing if the folder is already there")
     a = ap.parse_args()
     out = a.out.resolve()
+    if a.if_missing and out.exists():
+        return
     if out.exists():
         if not (out / ".omni-test-folder").exists():
             sys.exit(f"refusing to replace {out}: not a folder this script made")

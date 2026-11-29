@@ -21,6 +21,9 @@ type Trashed struct {
 	Info string `json:"info,omitempty"` // Linux: the Trash's record of the file
 }
 
+// TrashName is what this system calls the place deleted files go.
+var TrashName = map[bool]string{true: "Recycle Bin", false: "Trash"}[runtime.GOOS == "windows"]
+
 // trashDirs returns where trashed files go and, on Linux, where the Trash
 // keeps its record of each one (the freedesktop.org Trash layout, which file
 // managers read to offer "restore").
@@ -95,7 +98,7 @@ func TrashDuplicates(dir string) (Result, error) {
 		t.From = filepath.Join(Duplicates, name)
 		done.Trashed = append(done.Trashed, t)
 		if err := writeJournal(journal, done); err != nil {
-			return result, fmt.Errorf("moved %s to the Trash but could not record it: %w", name, err)
+			return result, fmt.Errorf("moved %s to the %s but could not record it: %w", name, TrashName, err)
 		}
 		result.Moved++
 	}
@@ -151,7 +154,7 @@ func toTrash(from, files, info string) (Trashed, error) {
 	return Trashed{}, errors.New("no free name in the Trash")
 }
 
-const gone = "no longer in the Trash"
+var gone = "no longer in the " + TrashName
 
 // restore takes trashed files back out of the Trash, newest first, and
 // returns the ones it could not bring back.
@@ -217,4 +220,21 @@ func recycleInfo(data []byte) (path string, ok bool) {
 		units = append(units, u)
 	}
 	return string(utf16.Decode(units)), len(units) > 0
+}
+
+// recycleRecord builds the "$I" record for a file being moved into the
+// Recycle Bin (version 2, Windows 10 and later): where it came from, its
+// size and when it was deleted.
+func recycleRecord(from string, size int64, when time.Time) []byte {
+	units := append(utf16.Encode([]rune(from)), 0)
+	out := make([]byte, 28, 28+2*len(units))
+	binary.LittleEndian.PutUint64(out[0:], 2)
+	binary.LittleEndian.PutUint64(out[8:], uint64(size))
+	// Windows time: 100 ns steps since 1601.
+	binary.LittleEndian.PutUint64(out[16:], uint64(when.UnixNano()/100+116444736000000000))
+	binary.LittleEndian.PutUint32(out[24:], uint32(len(units)))
+	for _, u := range units {
+		out = binary.LittleEndian.AppendUint16(out, u)
+	}
+	return out
 }
