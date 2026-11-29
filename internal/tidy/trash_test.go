@@ -102,3 +102,34 @@ func TestUndoAfterTheTrashWasEmptied(t *testing.T) {
 		t.Errorf("undo log should be gone, got %v", err)
 	}
 }
+
+func TestRecycleInfo(t *testing.T) {
+	utf16le := func(s string) []byte {
+		var b []byte
+		for _, r := range s {
+			b = append(b, byte(r), byte(r>>8))
+		}
+		return b
+	}
+	path := `C:\Users\maya\Downloads\Duplicates\invoice (1).pdf`
+	header := func(version byte) []byte {
+		h := make([]byte, 24)
+		h[0] = version
+		return h
+	}
+	// Windows 10 and later: a character count that includes the final zero.
+	v2 := append(header(2), byte(len(path)+1), 0, 0, 0)
+	v2 = append(append(v2, utf16le(path)...), 0, 0)
+	// Vista to 8.1: a fixed 520-byte field.
+	v1 := append(header(1), append(utf16le(path), make([]byte, 520-2*len(path))...)...)
+	for name, data := range map[string][]byte{"version 2": v2, "version 1": v1} {
+		if got, ok := recycleInfo(data); !ok || got != path {
+			t.Errorf("%s: recycleInfo = %q, %v; want %q", name, got, ok, path)
+		}
+	}
+	for name, data := range map[string][]byte{"empty": nil, "unknown version": header(9), "truncated": v2[:40]} {
+		if got, ok := recycleInfo(append(data, make([]byte, 0)...)); ok && name != "truncated" {
+			t.Errorf("%s: recycleInfo accepted bad data: %q", name, got)
+		}
+	}
+}

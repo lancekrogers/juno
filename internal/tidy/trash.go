@@ -1,6 +1,7 @@
 package tidy
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"runtime"
 	"sort"
 	"time"
+	"unicode/utf16"
 )
 
 // Trashed is one file moved to the system Trash: where it was, relative to
@@ -64,14 +66,16 @@ func TrashDuplicates(dir string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	files, info, err := trashDirs()
-	if err != nil {
-		return Result{}, err
-	}
-	for _, d := range []string{files, info} {
-		if d != "" {
-			if err := os.MkdirAll(d, 0o700); err != nil {
-				return Result{}, err
+	files, info := "", ""
+	if runtime.GOOS != "windows" { // Windows has the Recycle Bin instead; see recycle
+		if files, info, err = trashDirs(); err != nil {
+			return Result{}, err
+		}
+		for _, d := range []string{files, info} {
+			if d != "" {
+				if err := os.MkdirAll(d, 0o700); err != nil {
+					return Result{}, err
+				}
 			}
 		}
 	}
@@ -101,6 +105,9 @@ func TrashDuplicates(dir string) (Result, error) {
 
 // toTrash moves one file into the Trash under a name that is free there.
 func toTrash(from, files, info string) (Trashed, error) {
+	if runtime.GOOS == "windows" {
+		return recycle(from)
+	}
 	base := filepath.Base(from)
 	ext := filepath.Ext(base)
 	stem := base[:len(base)-len(ext)]
@@ -177,4 +184,37 @@ func restore(dir string, trashed []Trashed, result *Result) (remaining []Trashed
 		result.Moved++
 	}
 	return remaining
+}
+
+// recycleInfo reads one of the Recycle Bin's "$I" records and returns the
+// path the file was deleted from. Windows keeps a deleted file as "$Rxxxxxx"
+// next to an "$Ixxxxxx" record: a version (1 or 2), the size, the time, then
+// the original path in UTF-16, fixed-length in version 1 and length-prefixed
+// in version 2.
+func recycleInfo(data []byte) (path string, ok bool) {
+	if len(data) < 28 {
+		return "", false
+	}
+	var text []byte
+	switch binary.LittleEndian.Uint64(data) {
+	case 1:
+		text = data[24:]
+	case 2:
+		n := int(binary.LittleEndian.Uint32(data[24:])) * 2
+		if n <= 0 || 28+n > len(data) {
+			return "", false
+		}
+		text = data[28 : 28+n]
+	default:
+		return "", false
+	}
+	units := make([]uint16, 0, len(text)/2)
+	for i := 0; i+1 < len(text); i += 2 {
+		u := binary.LittleEndian.Uint16(text[i:])
+		if u == 0 {
+			break
+		}
+		units = append(units, u)
+	}
+	return string(utf16.Decode(units)), len(units) > 0
 }

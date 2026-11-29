@@ -231,8 +231,13 @@ def memos(out):
                 aiff = CACHE / "memo.aiff"
                 subprocess.run(["say", "-o", str(aiff), "-f", str(txt)], check=True)
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(aiff), "-ar", "24000", "-ac", "1", str(wav)], check=True)
+            elif shutil.which("powershell"):  # Windows built-in voice
+                subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                                "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+                                "$s.SetOutputToWaveFile($env:JUNO_WAV); $s.Speak((Get-Content -Raw $env:JUNO_TXT)); $s.Dispose()"],
+                               check=True, env={**os.environ, "JUNO_WAV": str(wav), "JUNO_TXT": str(txt)})
             else:
-                sys.exit("voice memos need `samantha` or macOS `say`; pass --no-audio to skip them")
+                sys.exit("voice memos need `samantha`, macOS `say` or Windows PowerShell; pass --no-audio to skip them")
         if dst.suffix == ".wav":
             shutil.copy(wav, dst)
         else:
