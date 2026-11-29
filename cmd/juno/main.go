@@ -37,7 +37,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: juno tidy|trash|undo <folder>, or juno listen [folder]")
+		return errors.New("usage: juno open|tidy|trash|undo <folder>, juno listen [folder], or juno integrate [--remove]")
 	}
 	fs := flag.NewFlagSet("juno "+args[0], flag.ContinueOnError)
 	host := fs.String("host", "http://127.0.0.1:11434", "Ollama address")
@@ -46,6 +46,8 @@ func run(args []string) error {
 	name := fs.String("name", "Juno", "name the assistant answers to")
 	yes := fs.Bool("yes", false, "tidy, trash: go ahead without asking")
 	mute := fs.Bool("mute", false, "listen: print replies instead of speaking them")
+	quiet := fs.Bool("print-address", false, "open: print the page's address instead of opening a browser")
+	remove := fs.Bool("remove", false, "integrate: take the right-click entry out again")
 	keep := fs.String("keep-audio", "", "listen: save everything heard as WAV files in this folder, to check the microphone")
 	var wavs wavList
 	fs.Var(&wavs, "wav", "listen: use this recording as the next thing said instead of the microphone (repeatable)")
@@ -55,6 +57,13 @@ func run(args []string) error {
 	// listen may be started without a folder: then the folder is the one
 	// named in the request, out of a short fixed list. A folder given here
 	// always wins over anything said.
+	findTools()
+	if args[0] == "integrate" {
+		if fs.NArg() != 0 {
+			return errors.New("integrate takes no folder")
+		}
+		return integrate(*remove)
+	}
 	dir := ""
 	if fs.NArg() > 1 || (fs.NArg() == 0 && args[0] != "listen") {
 		return errors.New("give exactly one folder")
@@ -87,6 +96,8 @@ func run(args []string) error {
 	client := omni.New(*host, *model, *speaker)
 
 	switch args[0] {
+	case "open":
+		return open(ctx, dir, client, *quiet)
 	case "tidy":
 		banner(dir)
 		plan, err := build(ctx, dir, client)

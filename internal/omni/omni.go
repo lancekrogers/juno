@@ -124,6 +124,35 @@ func (c *Client) Speak(ctx context.Context, text string) ([]byte, error) {
 	return c.do(req)
 }
 
+// Ready reports, in plain words, why the model cannot be used right now: the
+// server is not running or the model has not been downloaded.
+func (c *Client) Ready(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Base+"/api/tags", nil)
+	if err != nil {
+		return err
+	}
+	data, err := c.do(req)
+	if err != nil {
+		return fmt.Errorf("Ollama did not respond at %s. Is it running?", c.Base)
+	}
+	var tags struct {
+		Models []struct {
+			Name string `json:"name"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(data, &tags); err != nil {
+		return fmt.Errorf("Ollama gave an answer that could not be read: %w", err)
+	}
+	for _, m := range tags.Models {
+		if m.Name == c.Model || m.Name == c.Model+":latest" || strings.TrimSuffix(m.Name, ":latest") == c.Model {
+			return nil
+		}
+	}
+	return fmt.Errorf("the model %s is not installed. Run: ollama pull %s", c.Model, c.Model)
+}
+
 func (c *Client) postJSON(ctx context.Context, route string, body, out any) error {
 	payload, err := json.Marshal(body)
 	if err != nil {
