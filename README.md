@@ -3,6 +3,7 @@
 </p>
 <p align="center"><strong>Tidy a messy folder by talking to it.</strong></p>
 <p align="center">
+  <a href="https://github.com/Obedience-Corp/festival"><img src="https://img.shields.io/badge/built%20with-Festival-7c3aed.svg" alt="Built with Festival"></a>
   <img src="https://img.shields.io/badge/runs-100%25%20locally-a78bfa?style=flat" alt="Runs 100% locally">
   <img src="https://img.shields.io/badge/model-lfm3--omni-a78bfa?style=flat" alt="Model: lfm3-omni">
   <img src="https://img.shields.io/badge/Go-1.27%2B-00ADD8?style=flat" alt="Go 1.27 or newer">
