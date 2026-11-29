@@ -1,6 +1,9 @@
 package voice
 
-import "testing"
+import (
+	"encoding/binary"
+	"testing"
+)
 
 func TestAddressed(t *testing.T) {
 	cases := []struct {
@@ -66,5 +69,18 @@ func TestConfirmation(t *testing.T) {
 		if got := Confirmation(in, "Juno"); got != want {
 			t.Errorf("Confirmation(%q) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+func TestSizedFillsInStreamedLengths(t *testing.T) {
+	clip := wav(make([]byte, 100))
+	streamed := append([]byte(nil), clip...)
+	binary.LittleEndian.PutUint32(streamed[4:], 0xFFFFFFFF)
+	binary.LittleEndian.PutUint32(streamed[40:], 0xFFFFFFFF)
+	if got := sized(streamed); string(got) != string(clip) {
+		t.Errorf("lengths not restored: riff %d data %d", binary.LittleEndian.Uint32(got[4:]), binary.LittleEndian.Uint32(got[40:]))
+	}
+	if got := sized([]byte("not a wav")); string(got) != "not a wav" {
+		t.Errorf("other data was changed: %q", got)
 	}
 }

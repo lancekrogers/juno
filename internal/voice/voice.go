@@ -138,9 +138,33 @@ func wav(pcm []byte) []byte {
 	return b.Bytes()
 }
 
+// sized returns the WAV with its two length fields filled in. The model
+// streams speech, so it writes 0xFFFFFFFF where the lengths go; aplay and
+// afplay accept that, but the Windows player rejects the file as invalid.
+func sized(wavData []byte) []byte {
+	if len(wavData) < 12 || string(wavData[:4]) != "RIFF" || string(wavData[8:12]) != "WAVE" {
+		return wavData
+	}
+	out := bytes.Clone(wavData)
+	binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8))
+	for at := 12; at+8 <= len(out); {
+		size := int(binary.LittleEndian.Uint32(out[at+4:]))
+		if string(out[at:at+4]) == "data" {
+			binary.LittleEndian.PutUint32(out[at+4:], uint32(len(out)-at-8))
+			break
+		}
+		if size < 0 || at+8+size > len(out) {
+			break
+		}
+		at += 8 + size + size%2
+	}
+	return out
+}
+
 // Play plays a WAV file and returns when it has finished, so the caller does
 // not start listening while the assistant is still talking.
 func Play(ctx context.Context, wavData []byte) error {
+	wavData = sized(wavData)
 	cmd := exec.CommandContext(ctx, "aplay", "-q", "-")
 	cmd.Stdin = bytes.NewReader(wavData)
 	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" { // these players only play files
